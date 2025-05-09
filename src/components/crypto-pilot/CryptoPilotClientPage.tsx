@@ -1,3 +1,4 @@
+
 'use client';
 
 import type React from 'react';
@@ -26,11 +27,12 @@ import {
 
 import { AppHeader } from './AppHeader';
 import { TrendingCryptosDisplay } from './TrendingCryptosDisplay';
+import { TopGainersCard } from './TopGainersCard'; // Import the new card
 import { TradePanel } from './TradePanel';
 import { PortfolioOverview } from './PortfolioOverview';
 import { PerformanceGraph } from './PerformanceGraph';
 import { TransactionHistory } from './TransactionHistory';
-import { CreateOrderCard } from './CreateOrderCard'; // Import the new card
+import { CreateOrderCard } from './CreateOrderCard';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import { formatCurrency } from '@/lib/utils';
@@ -277,7 +279,9 @@ export default function CryptoPilotClientPage() {
     }
   };
   
-  if (isLoading && trendingCryptos.length === 0) { 
+  const isPageLoading = isLoading && trendingCryptos.length === 0;
+  
+  if (isPageLoading) { 
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center">
             <AppHeader />
@@ -302,20 +306,21 @@ export default function CryptoPilotClientPage() {
           </div>
 
           <div className="lg:col-span-1 space-y-6">
-            <TrendingCryptosDisplay cryptos={trendingCryptos} isLoading={isLoading && trendingCryptos.length === 0} />
+            <TrendingCryptosDisplay cryptos={trendingCryptos} isLoading={isPageLoading} />
+            <TopGainersCard cryptos={trendingCryptos} isLoading={isPageLoading} />
             <TradePanel
               trendingCryptos={trendingCryptos}
               balance={balance}
               onSimulatePurchase={handleSimulatePurchaseFromAI}
               riskTolerance={riskTolerance}
               setRiskTolerance={setRiskTolerance}
-              isLoading={isLoading && trendingCryptos.length === 0}
+              isLoading={isPageLoading}
             />
             <CreateOrderCard
               cryptos={trendingCryptos}
               balance={balance}
               onPlaceOrder={handlePlaceManualOrder}
-              isLoading={(isLoading && trendingCryptos.length === 0)}
+              isLoading={isPageLoading}
             />
           </div>
         </div>
@@ -323,3 +328,4 @@ export default function CryptoPilotClientPage() {
     </div>
   );
 }
+
