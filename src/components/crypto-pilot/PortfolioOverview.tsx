@@ -1,29 +1,22 @@
+
 'use client';
 
-import type { CryptoCurrency, PortfolioItem } from '@/types/crypto';
+import type { PortfolioItem } from '@/types/crypto';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Image from 'next/image';
-import { ArrowUp, ArrowDown, Wallet, TrendingUp as TrendingUpIcon, Scale } from 'lucide-react';
+import { Wallet, TrendingUp as TrendingUpIcon, Scale, ArrowDown } from 'lucide-react'; // Added ArrowDown
 import { formatCurrency, formatPercentage } from '@/lib/utils';
 
 interface PortfolioOverviewProps {
-  balance: number;
-  portfolio: PortfolioItem[];
-  trendingCryptos: CryptoCurrency[]; // To get current prices
-  initialBalance: number;
+  balance: number; // Cash balance from Alpaca
+  portfolio: PortfolioItem[]; // Alpaca positions
+  initialBalance: number; // This should be the initial equity of the paper account or a chosen baseline
 }
 
-export function PortfolioOverview({ balance, portfolio, trendingCryptos, initialBalance }: PortfolioOverviewProps) {
-  const calculateCurrentPortfolioValue = () => {
-    return portfolio.reduce((total, item) => {
-      const crypto = trendingCryptos.find(c => c.id === item.cryptoId);
-      return total + (crypto ? item.amount * crypto.currentPrice : 0);
-    }, 0);
-  };
-
-  const currentPortfolioValue = calculateCurrentPortfolioValue();
+export function PortfolioOverview({ balance, portfolio, initialBalance }: PortfolioOverviewProps) {
+  const currentPortfolioValue = portfolio.reduce((total, item) => total + item.marketValue, 0);
   const totalNetWorth = balance + currentPortfolioValue;
   const overallPL = totalNetWorth - initialBalance;
   const overallPLPercentage = initialBalance > 0 ? (overallPL / initialBalance) * 100 : 0;
@@ -43,11 +36,11 @@ export function PortfolioOverview({ balance, portfolio, trendingCryptos, initial
             <CardTitle className="text-2xl font-mono">{formatCurrency(balance)}</CardTitle>
           </Card>
           <Card className="bg-card/50 p-4">
-            <CardDescription className="text-sm">Portfolio Value</CardDescription>
+            <CardDescription className="text-sm">Holdings Value</CardDescription>
             <CardTitle className="text-2xl font-mono">{formatCurrency(currentPortfolioValue)}</CardTitle>
           </Card>
           <Card className="bg-card/50 p-4">
-            <CardDescription className="text-sm">Overall P/L</CardDescription>
+            <CardDescription className="text-sm">Overall P/L (vs Initial)</CardDescription>
             <CardTitle className={`text-2xl font-mono flex items-center justify-center gap-1 ${overallPL >= 0 ? 'text-primary' : 'text-destructive'}`}>
               {overallPL >= 0 ? <TrendingUpIcon className="h-6 w-6" /> : <ArrowDown className="h-6 w-6" />}
               {formatCurrency(overallPL)} ({formatPercentage(overallPLPercentage)})
@@ -71,26 +64,17 @@ export function PortfolioOverview({ balance, portfolio, trendingCryptos, initial
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-right hidden sm:table-cell">Avg. Buy Price</TableHead>
                     <TableHead className="text-right">Current Price</TableHead>
-                    <TableHead className="text-right">Current Value</TableHead>
-                    <TableHead className="text-right hidden sm:table-cell">P/L</TableHead>
+                    <TableHead className="text-right">Market Value</TableHead>
+                    <TableHead className="text-right hidden sm:table-cell">Unrealized P/L</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {portfolio.map((item) => {
-                    const crypto = trendingCryptos.find(c => c.id === item.cryptoId);
-                    if (!crypto) return null;
-
-                    const currentValue = item.amount * crypto.currentPrice;
-                    const totalCost = item.amount * item.averageBuyPrice;
-                    const itemPL = currentValue - totalCost;
-                    const itemPLPercentage = totalCost > 0 ? (itemPL / totalCost) * 100 : 0;
-
-                    return (
+                  {portfolio.map((item) => (
                       <TableRow key={item.cryptoId}>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Image
-                              src={item.logoUrl || crypto.logoUrl}
+                              src={item.logoUrl}
                               alt={`${item.name} logo`}
                               width={24}
                               height={24}
@@ -105,14 +89,13 @@ export function PortfolioOverview({ balance, portfolio, trendingCryptos, initial
                         </TableCell>
                         <TableCell className="text-right font-mono text-sm">{item.amount.toFixed(6)}</TableCell>
                         <TableCell className="text-right font-mono text-sm hidden sm:table-cell">{formatCurrency(item.averageBuyPrice)}</TableCell>
-                        <TableCell className="text-right font-mono text-sm">{formatCurrency(crypto.currentPrice)}</TableCell>
-                        <TableCell className="text-right font-mono text-sm">{formatCurrency(currentValue)}</TableCell>
-                        <TableCell className={`text-right font-mono text-sm hidden sm:table-cell ${itemPL >= 0 ? 'text-primary' : 'text-destructive'}`}>
-                          {formatCurrency(itemPL)} ({formatPercentage(itemPLPercentage)})
+                        <TableCell className="text-right font-mono text-sm">{formatCurrency(item.currentPrice)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm">{formatCurrency(item.marketValue)}</TableCell>
+                        <TableCell className={`text-right font-mono text-sm hidden sm:table-cell ${item.unrealizedPl >= 0 ? 'text-primary' : 'text-destructive'}`}>
+                          {formatCurrency(item.unrealizedPl)} ({formatPercentage(item.unrealizedPlpc * 100)})
                         </TableCell>
                       </TableRow>
-                    );
-                  })}
+                    ))}
                 </TableBody>
               </Table>
             </ScrollArea>

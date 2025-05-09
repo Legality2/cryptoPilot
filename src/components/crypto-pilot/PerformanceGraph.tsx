@@ -1,14 +1,17 @@
+
 'use client';
 
 import type { PerformanceDataPoint } from '@/types/crypto';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
+import { ChartContainer, ChartTooltipContent, ChartLegend, ChartLegendContent } from '@/components/ui/chart';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, ResponsiveContainer, Tooltip } from 'recharts';
 import { BarChartBig } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
+import { Skeleton } from '../ui/skeleton';
 
 interface PerformanceGraphProps {
   data: PerformanceDataPoint[];
+  isLoading?: boolean;
 }
 
 const chartConfig = {
@@ -18,7 +21,25 @@ const chartConfig = {
   },
 };
 
-export function PerformanceGraph({ data }: PerformanceGraphProps) {
+export function PerformanceGraph({ data, isLoading }: PerformanceGraphProps) {
+  if (isLoading) {
+     return (
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-2xl">
+            <BarChartBig className="h-7 w-7 text-primary" />
+            Performance
+          </CardTitle>
+          <CardDescription>Track your portfolio value over time.</CardDescription>
+        </CardHeader>
+        <CardContent className="h-[300px] flex flex-col items-center justify-center space-y-4 p-6">
+            <Skeleton className="h-[200px] w-full" />
+            <Skeleton className="h-8 w-3/4" />
+        </CardContent>
+      </Card>
+    );
+  }
+
   if (!data || data.length < 2) {
     return (
       <Card className="shadow-lg">
@@ -30,7 +51,7 @@ export function PerformanceGraph({ data }: PerformanceGraphProps) {
           <CardDescription>Track your portfolio value over time.</CardDescription>
         </CardHeader>
         <CardContent className="h-[300px] flex items-center justify-center">
-          <p className="text-muted-foreground">Not enough data to display graph. Make some trades!</p>
+          <p className="text-muted-foreground">Not enough data to display graph. Make some trades or check back later!</p>
         </CardContent>
       </Card>
     );
@@ -60,31 +81,33 @@ export function PerformanceGraph({ data }: PerformanceGraphProps) {
                 dataKey="date" 
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} 
                 tickLine={{ stroke: 'hsl(var(--muted-foreground))' }}
+                interval="preserveStartEnd" // Show first and last tick
+                // Consider adding more ticks if data span is large
+                // tickCount={data.length > 30 ? Math.floor(data.length / 7) : undefined}
               />
               <YAxis 
                 tickFormatter={(value: number) => {
-                  if (Math.abs(value) >= 1000) {
-                    return `$${Math.round(value / 1000)}k`;
-                  }
-                  // formatCurrency will use its default 'USD'
-                  return formatCurrency(value);
+                    return formatCurrency(value, undefined, 0); // No decimals for Y-axis overview
                 }}
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} 
                 tickLine={{ stroke: 'hsl(var(--muted-foreground))' }}
-                domain={['dataMin - 100', 'dataMax + 100']}
+                domain={['auto', 'auto']} // Auto domain based on data
+                allowDataOverflow={false}
               />
               <Tooltip
                 content={({ active, payload, label }) => {
                   if (active && payload && payload.length) {
                     return (
-                      <div className="rounded-lg border bg-background p-2 shadow-sm">
-                        <div className="grid grid-cols-1 gap-1.5">
-                           <span className="text-sm font-semibold text-foreground">{label}</span>
-                           <span className="text-sm text-primary">
-                            Value: {formatCurrency(payload[0].value as number)}
-                          </span>
-                        </div>
-                      </div>
+                      <ChartTooltipContent
+                        className="w-[180px]"
+                        label={label}
+                        payload={payload.map(p => ({
+                          ...p,
+                          value: formatCurrency(p.value as number),
+                        }))}
+                        indicator="dot"
+                        hideIndicator={false}
+                       />
                     );
                   }
                   return null;
@@ -98,9 +121,10 @@ export function PerformanceGraph({ data }: PerformanceGraphProps) {
                 fillOpacity={1}
                 fill="url(#colorPortfolioValue)"
                 strokeWidth={2}
-                name="Portfolio Value"
+                name={chartConfig.portfolioValue.label as string}
+                dot={false}
               />
-               <ChartLegend content={<ChartLegendContent />} />
+               <ChartLegend content={<ChartLegendContent nameKey="name" />} />
             </AreaChart>
           </ResponsiveContainer>
         </ChartContainer>

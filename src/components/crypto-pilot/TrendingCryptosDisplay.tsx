@@ -1,3 +1,4 @@
+
 'use client';
 
 import type { CryptoCurrency } from '@/types/crypto';
@@ -6,23 +7,50 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import Image from 'next/image';
 import { ArrowUp, ArrowDown, TrendingUp } from 'lucide-react';
 import { formatCurrency, formatPercentage } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 
 interface TrendingCryptosDisplayProps {
   cryptos: CryptoCurrency[];
+  isLoading?: boolean;
 }
 
-export function TrendingCryptosDisplay({ cryptos }: TrendingCryptosDisplayProps) {
+export function TrendingCryptosDisplay({ cryptos, isLoading }: TrendingCryptosDisplayProps) {
+  if (isLoading && (!cryptos || cryptos.length === 0)) {
+    return (
+      <Card className="shadow-lg">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-2xl">
+            <TrendingUp className="h-7 w-7 text-primary" />
+            Trending Cryptos
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="flex items-center space-x-4 p-2">
+              <Skeleton className="h-8 w-8 rounded-full" />
+              <div className="space-y-2 flex-grow">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+              <Skeleton className="h-4 w-1/4" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    );
+  }
+  
   if (!cryptos || cryptos.length === 0) {
     return (
-      <Card>
+      <Card className="shadow-lg">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-6 w-6 text-primary" />
-            Trending Cryptocurrencies
+          <CardTitle className="flex items-center gap-2 text-2xl">
+            <TrendingUp className="h-7 w-7 text-primary" />
+            Trending Cryptos
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <p>No trending cryptocurrency data available at the moment.</p>
+          <p>No trending cryptocurrency data available or supported assets not found.</p>
         </CardContent>
       </Card>
     );
@@ -72,7 +100,7 @@ export function TrendingCryptosDisplay({ cryptos }: TrendingCryptosDisplayProps)
                     {formatPercentage(crypto.change24h)}
                   </div>
                 </TableCell>
-                <TableCell className="text-right font-mono hidden md:table-cell">{formatCurrency(crypto.volume24h)}</TableCell>
+                <TableCell className="text-right font-mono hidden md:table-cell">{formatCurrency(crypto.volume24h, undefined, 0)}</TableCell>
               </TableRow>
             ))}
           </TableBody>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import type React from 'react';
@@ -10,16 +11,17 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { BrainCircuit, DollarSign, Zap, AlertTriangle, CheckCircle, Info } from 'lucide-react';
+import { BrainCircuit, DollarSign, Zap, AlertTriangle, CheckCircle, Info, Loader2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/lib/utils';
 
 interface TradePanelProps {
   trendingCryptos: CryptoCurrency[];
   balance: number;
-  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number, price: number) => void;
+  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number) => void;
   riskTolerance: string;
   setRiskTolerance: (value: string) => void;
+  isLoading?: boolean; // For parent-level loading state
 }
 
 export function TradePanel({
@@ -28,9 +30,11 @@ export function TradePanel({
   onSimulatePurchase,
   riskTolerance,
   setRiskTolerance,
+  isLoading: isParentLoading,
 }: TradePanelProps) {
   const [aiRecommendations, setAiRecommendations] = useState<AIRecommendation[]>([]);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
+  const [isSubmittingTrade, setIsSubmittingTrade] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState<string>('');
   const [selectedCryptoForPurchase, setSelectedCryptoForPurchase] = useState<CryptoCurrency | null>(null);
   const { toast } = useToast();
@@ -40,8 +44,9 @@ export function TradePanel({
     setAiRecommendations([]);
     try {
       const aiInput: AnalyzeCryptoTrendsInput = {
+        // The AI flow expects 'symbol' to be the display symbol like 'BTC/USD'
         trendingCryptos: trendingCryptos.map(c => ({
-          symbol: c.alpacaSymbol,
+          symbol: c.displaySymbol, // Use displaySymbol (e.g., BTC/USD) for AI
           volume: c.volume24h,
           change: c.change24h,
         })),
@@ -61,7 +66,7 @@ export function TradePanel({
     }
   };
 
-  const handlePurchase = () => {
+  const handlePurchase = async () => {
     if (!selectedCryptoForPurchase || !purchaseAmount) return;
     const amount = parseFloat(purchaseAmount);
     if (isNaN(amount) || amount <= 0) {
@@ -72,18 +77,28 @@ export function TradePanel({
       toast({ variant: 'destructive', title: 'Insufficient Balance', description: `Your balance of ${formatCurrency(balance)} is not enough.` });
       return;
     }
-    onSimulatePurchase(selectedCryptoForPurchase, amount, selectedCryptoForPurchase.currentPrice);
-    setPurchaseAmount('');
-    setSelectedCryptoForPurchase(null);
-    toast({ title: 'Purchase Simulated', description: `Successfully bought ${selectedCryptoForPurchase.name}.` });
+    setIsSubmittingTrade(true);
+    try {
+      await onSimulatePurchase(selectedCryptoForPurchase, amount); // This now calls an async function
+      // Toast for successful submission is handled in CryptoPilotClientPage or by onSimulatePurchase
+      setPurchaseAmount('');
+      setSelectedCryptoForPurchase(null);
+    } catch (error) {
+      // Error toast handled by onSimulatePurchase or CryptoPilotClientPage
+    } finally {
+      setIsSubmittingTrade(false);
+    }
   };
 
   const getRecommendationIcon = (recommendation: string) => {
-    if (recommendation.toLowerCase() === 'buy') return <CheckCircle className="h-5 w-5 text-primary" />;
-    if (recommendation.toLowerCase() === 'sell') return <AlertTriangle className="h-5 w-5 text-destructive" />;
-    if (recommendation.toLowerCase() === 'hold') return <Info className="h-5 w-5 text-blue-500" />;
+    if (recommendation.toLowerCase().includes('buy')) return <CheckCircle className="h-5 w-5 text-primary" />;
+    if (recommendation.toLowerCase().includes('sell')) return <AlertTriangle className="h-5 w-5 text-destructive" />;
+    if (recommendation.toLowerCase().includes('hold')) return <Info className="h-5 w-5 text-blue-500" />;
     return <Zap className="h-5 w-5 text-yellow-500" />;
   };
+  
+  const localIsLoading = isParentLoading && trendingCryptos.length === 0;
+
 
   return (
     <Card className="shadow-lg">
@@ -97,7 +112,7 @@ export function TradePanel({
       <CardContent className="space-y-6">
         <div>
           <Label htmlFor="risk-tolerance" className="text-base">Risk Tolerance</Label>
-          <Select value={riskTolerance} onValueChange={setRiskTolerance}>
+          <Select value={riskTolerance} onValueChange={setRiskTolerance} disabled={isLoadingAI || localIsLoading}>
             <SelectTrigger id="risk-tolerance" className="w-full md:w-[200px] mt-1">
               <SelectValue placeholder="Select risk level" />
             </SelectTrigger>
@@ -109,7 +124,8 @@ export function TradePanel({
           </Select>
         </div>
 
-        <Button onClick={handleGetAIRecommendations} disabled={isLoadingAI || trendingCryptos.length === 0} size="lg">
+        <Button onClick={handleGetAIRecommendations} disabled={isLoadingAI || localIsLoading || trendingCryptos.length === 0} size="lg">
+          {isLoadingAI && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {isLoadingAI ? 'Analyzing...' : 'Get AI Recommendations'}
         </Button>
 
@@ -131,7 +147,8 @@ export function TradePanel({
           <div className="space-y-4">
             <h3 className="text-xl font-semibold">AI Insights:</h3>
             {aiRecommendations.map((rec, index) => {
-              const cryptoDetails = trendingCryptos.find(c => c.alpacaSymbol === rec.symbol);
+              // Match based on displaySymbol as AI uses that
+              const cryptoDetails = trendingCryptos.find(c => c.displaySymbol === rec.symbol);
               return (
                 <Card key={index} className="bg-card/50">
                   <CardHeader>
@@ -140,8 +157,8 @@ export function TradePanel({
                         {getRecommendationIcon(rec.recommendation)}
                         {cryptoDetails?.name || rec.symbol}
                         <span className={`text-sm font-normal px-2 py-0.5 rounded-full ${
-                            rec.recommendation.toLowerCase() === 'buy' ? 'bg-primary/20 text-primary' :
-                            rec.recommendation.toLowerCase() === 'sell' ? 'bg-destructive/20 text-destructive' :
+                            rec.recommendation.toLowerCase().includes('buy') ? 'bg-primary/20 text-primary' :
+                            rec.recommendation.toLowerCase().includes('sell') ? 'bg-destructive/20 text-destructive' :
                             'bg-blue-500/20 text-blue-500'
                           }`}>
                           {rec.recommendation.toUpperCase()}
@@ -153,9 +170,9 @@ export function TradePanel({
                   <CardContent>
                     <p className="text-sm text-muted-foreground">{rec.reason}</p>
                   </CardContent>
-                  {rec.recommendation.toLowerCase() === 'buy' && cryptoDetails && (
+                  {rec.recommendation.toLowerCase().includes('buy') && cryptoDetails && (
                     <CardFooter>
-                      <Button variant="outline" size="sm" onClick={() => setSelectedCryptoForPurchase(cryptoDetails)}>
+                      <Button variant="outline" size="sm" onClick={() => setSelectedCryptoForPurchase(cryptoDetails)} disabled={isSubmittingTrade || localIsLoading}>
                         Simulate Purchase for {cryptoDetails.symbol}
                       </Button>
                     </CardFooter>
@@ -186,13 +203,15 @@ export function TradePanel({
                     onChange={(e) => setPurchaseAmount(e.target.value)}
                     placeholder="e.g., 100"
                     className="pl-8"
+                    disabled={isSubmittingTrade}
                   />
                 </div>
               </div>
-              <Button onClick={handlePurchase} disabled={parseFloat(purchaseAmount) > balance || parseFloat(purchaseAmount) <= 0}>
-                Confirm Purchase
+              <Button onClick={handlePurchase} disabled={isSubmittingTrade || parseFloat(purchaseAmount) > balance || parseFloat(purchaseAmount) <= 0}>
+                 {isSubmittingTrade && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isSubmittingTrade ? "Submitting..." : "Confirm Purchase"}
               </Button>
-              <Button variant="ghost" onClick={() => setSelectedCryptoForPurchase(null)} className="ml-2">Cancel</Button>
+              <Button variant="ghost" onClick={() => setSelectedCryptoForPurchase(null)} className="ml-2" disabled={isSubmittingTrade}>Cancel</Button>
             </CardContent>
           </Card>
         )}

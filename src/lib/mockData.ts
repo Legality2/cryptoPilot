@@ -1,61 +1,52 @@
-import type { CryptoCurrency } from '@/types/crypto';
 
-export const initialTrendingCryptos: CryptoCurrency[] = [
+import type { CryptoAsset } from '@/types/crypto';
+
+// This list defines the cryptocurrencies the application will support and attempt to fetch data for.
+// `displaySymbol` is used for UI and Alpaca orders (e.g., "BTC/USD").
+// `alpacaSymbol` is used for Alpaca data APIs like snapshots (e.g., "BTCUSD").
+export const SUPPORTED_CRYPTO_ASSETS: CryptoAsset[] = [
   {
-    id: 'bitcoin',
-    symbol: 'BTC',
+    id: 'BTC/USD', // Internal ID
     name: 'Bitcoin',
-    alpacaSymbol: 'BTC/USD',
-    currentPrice: 60000,
-    volume24h: 30000000000,
-    change24h: 2.5,
+    symbol: 'BTC',
+    displaySymbol: 'BTC/USD',
+    alpacaSymbol: 'BTCUSD',
     logoUrl: 'https://picsum.photos/seed/bitcoin/32/32',
-    sparkline: [60, 62, 61, 63, 60, 65, 64],
   },
   {
-    id: 'ethereum',
-    symbol: 'ETH',
+    id: 'ETH/USD',
     name: 'Ethereum',
-    alpacaSymbol: 'ETH/USD',
-    currentPrice: 3000,
-    volume24h: 15000000000,
-    change24h: -1.2,
+    symbol: 'ETH',
+    displaySymbol: 'ETH/USD',
+    alpacaSymbol: 'ETHUSD',
     logoUrl: 'https://picsum.photos/seed/ethereum/32/32',
-    sparkline: [30, 29, 31, 30, 32, 31, 30.5],
   },
   {
-    id: 'solana',
-    symbol: 'SOL',
+    id: 'SOL/USD',
     name: 'Solana',
-    alpacaSymbol: 'SOL/USD',
-    currentPrice: 150,
-    volume24h: 2000000000,
-    change24h: 5.8,
+    symbol: 'SOL',
+    displaySymbol: 'SOL/USD',
+    alpacaSymbol: 'SOLUSD',
     logoUrl: 'https://picsum.photos/seed/solana/32/32',
-    sparkline: [15, 16, 14, 17, 18, 16, 17.5],
   },
   {
-    id: 'dogecoin',
-    symbol: 'DOGE',
+    id: 'DOGE/USD',
     name: 'Dogecoin',
-    alpacaSymbol: 'DOGE/USD',
-    currentPrice: 0.15,
-    volume24h: 1000000000,
-    change24h: 10.2,
+    symbol: 'DOGE',
+    displaySymbol: 'DOGE/USD',
+    alpacaSymbol: 'DOGEUSD',
     logoUrl: 'https://picsum.photos/seed/dogecoin/32/32',
-    sparkline: [0.15, 0.16, 0.14, 0.17, 0.18, 0.16, 0.175],
   },
   {
-    id: 'cardano',
-    symbol: 'ADA',
+    id: 'ADA/USD',
     name: 'Cardano',
-    alpacaSymbol: 'ADA/USD',
-    currentPrice: 0.45,
-    volume24h: 500000000,
-    change24h: 0.5,
+    symbol: 'ADA',
+    displaySymbol: 'ADA/USD',
+    alpacaSymbol: 'ADAUSD',
     logoUrl: 'https://picsum.photos/seed/cardano/32/32',
-    sparkline: [0.45, 0.46, 0.44, 0.47, 0.48, 0.46, 0.455],
   },
 ];
 
-export const INITIAL_BALANCE = 10000;
+// This can represent a target starting balance for P/L calculations,
+// but actual cash will be fetched from Alpaca.
+export const SIMULATED_INITIAL_BALANCE = 10000;
