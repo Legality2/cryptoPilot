@@ -264,7 +264,6 @@ export default function CryptoPilotClientPage() {
     }
 
     try {
-      // For AI trades, we assume it's always crypto and use displaySymbol
       const orderResult = await submitAlpacaOrder(crypto.displaySymbol, qty, 'buy');
       if ('error' in orderResult) {
         toast({ variant: 'destructive', title: 'Trade Failed', description: `${orderResult.error} ${orderResult.details ? JSON.stringify(orderResult.details) : ''}` });
@@ -278,7 +277,6 @@ export default function CryptoPilotClientPage() {
   };
 
   const handlePlaceManualOrder = async (selectedAsset: CryptoCurrency, amountUSD: number, side: 'buy' | 'sell') => {
-    // Note: selectedAsset here is a CryptoCurrency type, manual orders are crypto-only for now
     if (selectedAsset.currentPrice <= 0) {
       toast({ variant: 'destructive', title: 'Error', description: 'Cannot trade asset with zero price.' });
       return;
@@ -291,7 +289,6 @@ export default function CryptoPilotClientPage() {
     }
   
     try {
-      // Manual orders use displaySymbol from CryptoCurrency type
       const orderResult = await submitAlpacaOrder(selectedAsset.displaySymbol, qty, side); 
       if ('error' in orderResult) {
         toast({ variant: 'destructive', title: 'Order Failed', description: `${orderResult.error} ${orderResult.details ? JSON.stringify(orderResult.details) : ''}` });
@@ -316,6 +313,16 @@ export default function CryptoPilotClientPage() {
     );
   }
 
+  const topGainersList = [...trendingCryptos]
+    .filter(crypto => crypto.change24h > 0)
+    .sort((a, b) => b.change24h - a.change24h)
+    .slice(0, 5);
+
+  const topLosersList = [...trendingCryptos]
+    .filter(crypto => crypto.change24h < 0)
+    .sort((a, b) => a.change24h - b.change24h)
+    .slice(0, 5);
+
   return (
     <div className="min-h-screen bg-background text-foreground">
       <AppHeader />
@@ -336,14 +343,16 @@ export default function CryptoPilotClientPage() {
             <TopGainersCard cryptos={trendingCryptos} isLoading={isPageLoading} />
             <TradePanel
               trendingCryptos={trendingCryptos}
+              topGainers={topGainersList}
+              topLosers={topLosersList}
               balance={balance}
               onSimulatePurchase={handleSimulatePurchaseFromAI}
               riskTolerance={riskTolerance}
               setRiskTolerance={setRiskTolerance}
-              isLoading={isPageLoading || trendingCryptos.length === 0} // AI panel depends on trending cryptos
+              isLoading={isPageLoading || trendingCryptos.length === 0}
             />
             <CreateOrderCard
-              cryptos={trendingCryptos} // Manual order only for crypto for now
+              cryptos={trendingCryptos} 
               balance={balance}
               onPlaceOrder={handlePlaceManualOrder}
               isLoading={isPageLoading || trendingCryptos.length === 0}

@@ -57,7 +57,7 @@ export function PortfolioOverview({ balance, portfolio, initialBalance }: Portfo
             <p className="text-muted-foreground">You currently have no holdings. Simulate a purchase or wait for market activity.</p>
           ) : (
             <ScrollArea className="h-[300px] rounded-md border">
-              <Table>
+              <Table  >
                 <TableHeader>
                   <TableRow>
                     <TableHead>Asset</TableHead>
@@ -68,7 +68,7 @@ export function PortfolioOverview({ balance, portfolio, initialBalance }: Portfo
                     <TableHead className="text-right hidden sm:table-cell">Unrealized P/L</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody style={{ overflowX: 'scroll' }}>
                   {portfolio.map((item) => (
                       <TableRow key={item.cryptoId}>
                         <TableCell>

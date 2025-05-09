@@ -17,8 +17,10 @@ import { formatCurrency } from '@/lib/utils';
 
 interface TradePanelProps {
   trendingCryptos: CryptoCurrency[];
+  topGainers: CryptoCurrency[];
+  topLosers: CryptoCurrency[];
   balance: number;
-  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number) => void; // Renamed to onSimulatePurchaseFromAI in parent
+  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number) => void;
   riskTolerance: string;
   setRiskTolerance: (value: string) => void;
   isLoading?: boolean; // For parent-level loading state
@@ -26,8 +28,10 @@ interface TradePanelProps {
 
 export function TradePanel({
   trendingCryptos,
+  topGainers,
+  topLosers,
   balance,
-  onSimulatePurchase: onSimulatePurchaseFromAI, // Use the new prop name internally
+  onSimulatePurchase: onSimulatePurchaseFromAI,
   riskTolerance,
   setRiskTolerance,
   isLoading: isParentLoading,
@@ -44,14 +48,30 @@ export function TradePanel({
     setAiRecommendations([]);
     try {
       const aiInput: AnalyzeCryptoTrendsInput = {
-        // The AI flow expects 'symbol' to be the display symbol like 'BTC/USD'
         trendingCryptos: trendingCryptos.map(c => ({
-          symbol: c.displaySymbol, // Use displaySymbol (e.g., BTC/USD) for AI
+          symbol: c.displaySymbol, 
           volume: c.volume24h,
           change: c.change24h,
         })),
         riskTolerance: riskTolerance as 'low' | 'medium' | 'high',
       };
+
+      if (topGainers && topGainers.length > 0) {
+        aiInput.topGainers = topGainers.map(c => ({
+          symbol: c.displaySymbol,
+          volume: c.volume24h,
+          change: c.change24h,
+        }));
+      }
+
+      if (topLosers && topLosers.length > 0) {
+        aiInput.topLosers = topLosers.map(c => ({
+          symbol: c.displaySymbol,
+          volume: c.volume24h,
+          change: c.change24h,
+        }));
+      }
+      
       const recommendations = await analyzeCryptoTrends(aiInput);
       setAiRecommendations(recommendations as AIRecommendation[]);
     } catch (error) {
@@ -146,7 +166,6 @@ export function TradePanel({
           <div className="space-y-4">
             <h3 className="text-xl font-semibold">AI Insights:</h3>
             {aiRecommendations.map((rec, index) => {
-              // Match based on displaySymbol as AI uses that
               const cryptoDetails = trendingCryptos.find(c => c.displaySymbol === rec.symbol);
               return (
                 <Card key={index} className="bg-card/50">
