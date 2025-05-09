@@ -7,14 +7,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number, currency: string = 'USD', maximumFractionDigits?: number): string {
-  const effectiveMaxFractionDigits = maximumFractionDigits !== undefined 
+  const effectiveMaxFractionDigits = maximumFractionDigits !== undefined
     ? maximumFractionDigits
     : (currency === 'USD' && Math.abs(amount) >=1) || Math.abs(amount) === 0 ? 2 : (Math.abs(amount) < 0.0001 ? 8 : 6);
 
 
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
-    currency: currency,
+    currency: currency || 'USD', // Ensure currency is not empty
     minimumFractionDigits: 2, // Keep minimum 2 for consistency unless very small
     maximumFractionDigits: effectiveMaxFractionDigits,
   }).format(amount);
@@ -30,6 +30,7 @@ export function formatTimestamp(timestamp: number): string {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
-      minute': '2-digit',
+      minute: '2-digit', // Corrected: removed extra single quote
   });
 }
+
