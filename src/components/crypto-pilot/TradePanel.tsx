@@ -18,7 +18,7 @@ import { formatCurrency } from '@/lib/utils';
 interface TradePanelProps {
   trendingCryptos: CryptoCurrency[];
   balance: number;
-  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number) => void;
+  onSimulatePurchase: (crypto: CryptoCurrency, amountUSD: number) => void; // Renamed to onSimulatePurchaseFromAI in parent
   riskTolerance: string;
   setRiskTolerance: (value: string) => void;
   isLoading?: boolean; // For parent-level loading state
@@ -27,7 +27,7 @@ interface TradePanelProps {
 export function TradePanel({
   trendingCryptos,
   balance,
-  onSimulatePurchase,
+  onSimulatePurchase: onSimulatePurchaseFromAI, // Use the new prop name internally
   riskTolerance,
   setRiskTolerance,
   isLoading: isParentLoading,
@@ -79,12 +79,11 @@ export function TradePanel({
     }
     setIsSubmittingTrade(true);
     try {
-      await onSimulatePurchase(selectedCryptoForPurchase, amount); // This now calls an async function
-      // Toast for successful submission is handled in CryptoPilotClientPage or by onSimulatePurchase
+      await onSimulatePurchaseFromAI(selectedCryptoForPurchase, amount); 
       setPurchaseAmount('');
       setSelectedCryptoForPurchase(null);
     } catch (error) {
-      // Error toast handled by onSimulatePurchase or CryptoPilotClientPage
+      // Error toast handled by onSimulatePurchaseFromAI or CryptoPilotClientPage
     } finally {
       setIsSubmittingTrade(false);
     }
@@ -204,10 +203,12 @@ export function TradePanel({
                     placeholder="e.g., 100"
                     className="pl-8"
                     disabled={isSubmittingTrade}
+                    min="0.01"
+                    step="any"
                   />
                 </div>
               </div>
-              <Button onClick={handlePurchase} disabled={isSubmittingTrade || parseFloat(purchaseAmount) > balance || parseFloat(purchaseAmount) <= 0}>
+              <Button onClick={handlePurchase} disabled={isSubmittingTrade || !purchaseAmount || parseFloat(purchaseAmount) <=0 || parseFloat(purchaseAmount) > balance }>
                  {isSubmittingTrade && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {isSubmittingTrade ? "Submitting..." : "Confirm Purchase"}
               </Button>

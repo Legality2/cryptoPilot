@@ -31,8 +31,11 @@ import { TradePanel } from './TradePanel';
 import { PortfolioOverview } from './PortfolioOverview';
 import { PerformanceGraph } from './PerformanceGraph';
 import { TransactionHistory } from './TransactionHistory';
+import { CreateOrderCard } from './CreateOrderCard'; // Import the new card
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
+import { formatCurrency } from '@/lib/utils';
+
 
 export default function CryptoPilotClientPage() {
   const [trendingCryptos, setTrendingCryptos] = useState<CryptoCurrency[]>([]);
@@ -235,8 +238,9 @@ export default function CryptoPilotClientPage() {
     return () => clearInterval(interval);
   }, [isLoading]);
 
-  const handleSimulatePurchase = async (crypto: CryptoCurrency, amountUSD: number) => {
-    const qty = amountUSD / crypto.currentPrice; // Calculate quantity based on USD amount
+  const handleSimulatePurchaseFromAI = async (crypto: CryptoCurrency, amountUSD: number) => {
+    // This function is specific to the AI TradePanel's "buy" recommendation flow
+    const qty = amountUSD / crypto.currentPrice; 
 
     if (balance < amountUSD) {
       toast({ variant: 'destructive', title: 'Error', description: 'Insufficient balance.' });
@@ -250,11 +254,35 @@ export default function CryptoPilotClientPage() {
         return;
       }
       toast({ title: 'Purchase Order Submitted', description: `Buying ${qty.toFixed(6)} ${crypto.symbol} for ~${formatCurrency(amountUSD)}` });
-      // Aggressively refetch data after a trade attempt
-      // A small delay might be good to allow Alpaca to process the order
       setTimeout(loadInitialData, 3000); 
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Trade Execution Error', description: e.message });
+    }
+  };
+
+  const handlePlaceManualOrder = async (crypto: CryptoCurrency, amountUSD: number, side: 'buy' | 'sell') => {
+    if (crypto.currentPrice <= 0) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Cannot trade asset with zero price.' });
+      return;
+    }
+    const qty = amountUSD / crypto.currentPrice;
+
+    if (side === 'buy' && balance < amountUSD) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Insufficient balance.' });
+      return;
+    }
+  
+    try {
+      const orderResult = await submitAlpacaOrder(crypto.displaySymbol, qty, side); 
+      if ('error' in orderResult) {
+        toast({ variant: 'destructive', title: 'Order Failed', description: `${orderResult.error} ${orderResult.details ? JSON.stringify(orderResult.details) : ''}` });
+        return;
+      }
+      toast({ title: `Order Submitted: ${side.toUpperCase()}`, description: `${side === 'buy' ? 'Buying' : 'Selling'} ${qty.toFixed(6)} ${crypto.symbol} for ~${formatCurrency(amountUSD)}` });
+      
+      setTimeout(loadInitialData, 3000); 
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Order Execution Error', description: e.message });
     }
   };
   
@@ -278,21 +306,27 @@ export default function CryptoPilotClientPage() {
             <PortfolioOverview
               balance={balance}
               portfolio={portfolio}
-              initialBalance={initialPortfolioEquity} // This should be starting equity of paper account
+              initialBalance={initialPortfolioEquity} 
             />
             <PerformanceGraph data={performanceData} />
             <TransactionHistory trades={tradeHistory} />
           </div>
 
           <div className="lg:col-span-1 space-y-6">
-            <TrendingCryptosDisplay cryptos={trendingCryptos} isLoading={isLoading && trendingCryptos.length > 0} />
+            <TrendingCryptosDisplay cryptos={trendingCryptos} isLoading={isLoading && trendingCryptos.length === 0} />
             <TradePanel
               trendingCryptos={trendingCryptos}
               balance={balance}
-              onSimulatePurchase={handleSimulatePurchase}
+              onSimulatePurchase={handleSimulatePurchaseFromAI}
               riskTolerance={riskTolerance}
               setRiskTolerance={setRiskTolerance}
-              isLoading={isLoading && trendingCryptos.length > 0}
+              isLoading={isLoading && trendingCryptos.length === 0}
+            />
+            <CreateOrderCard
+              cryptos={trendingCryptos}
+              balance={balance}
+              onPlaceOrder={handlePlaceManualOrder}
+              isLoading={(isLoading && trendingCryptos.length === 0)}
             />
           </div>
         </div>
