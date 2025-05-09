@@ -8,13 +8,10 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { DollarSign, ShoppingCart, TrendingDown, TrendingUp, Loader2, ChevronsUpDown, Check } from 'lucide-react';
+import { DollarSign, ShoppingCart, TrendingDown, TrendingUp, Loader2 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { cn } from '@/lib/utils';
 
 interface CreateOrderCardProps {
   cryptos: CryptoCurrency[];
@@ -24,30 +21,46 @@ interface CreateOrderCardProps {
 }
 
 export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: parentIsLoading }: CreateOrderCardProps) {
-  const [selectedCryptoId, setSelectedCryptoId] = useState<string>('');
+  const [assetSymbolInput, setAssetSymbolInput] = useState<string>('');
+  const [resolvedAsset, setResolvedAsset] = useState<CryptoCurrency | null>(null);
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [amountUSD, setAmountUSD] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [popoverOpen, setPopoverOpen] = useState(false);
   const { toast } = useToast();
 
-  const selectedCrypto = cryptos.find(c => c.id === selectedCryptoId);
-  const quantity = selectedCrypto && parseFloat(amountUSD) > 0 && selectedCrypto.currentPrice > 0
-    ? parseFloat(amountUSD) / selectedCrypto.currentPrice
+  useEffect(() => {
+    if (assetSymbolInput) {
+      const foundAsset = cryptos.find(
+        (c) => c.displaySymbol.toLowerCase() === assetSymbolInput.toLowerCase().trim()
+      );
+      setResolvedAsset(foundAsset || null);
+    } else {
+      setResolvedAsset(null);
+    }
+  }, [assetSymbolInput, cryptos]);
+
+  const quantity = resolvedAsset && parseFloat(amountUSD) > 0 && resolvedAsset.currentPrice > 0
+    ? parseFloat(amountUSD) / resolvedAsset.currentPrice
     : 0;
 
   useEffect(() => {
-    if (!selectedCrypto && amountUSD) {
-      // Consider resetting amountUSD if selectedCrypto becomes invalid
+    if (!resolvedAsset && amountUSD) {
+      // Optionally reset amountUSD if resolvedAsset becomes invalid and an amount was entered.
+      // setAmountUSD(''); 
     }
-  }, [selectedCrypto, amountUSD]);
+  }, [resolvedAsset, amountUSD]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedCrypto || !amountUSD) {
-      toast({ variant: 'destructive', title: 'Missing Information', description: 'Please select a cryptocurrency and enter an amount.' });
+    if (!resolvedAsset || !assetSymbolInput) {
+      toast({ variant: 'destructive', title: 'Missing Information', description: 'Please enter a valid asset symbol and ensure it is recognized.' });
       return;
     }
+    if (!amountUSD) {
+      toast({ variant: 'destructive', title: 'Missing Information', description: 'Please enter an amount.' });
+      return;
+    }
+
     const numericAmountUSD = parseFloat(amountUSD);
     if (isNaN(numericAmountUSD) || numericAmountUSD <= 0) {
       toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please enter a valid positive amount.' });
@@ -61,9 +74,10 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
     
     setIsSubmitting(true);
     try {
-      await onPlaceOrder(selectedCrypto, numericAmountUSD, side);
-      setSelectedCryptoId('');
+      await onPlaceOrder(resolvedAsset, numericAmountUSD, side);
+      setAssetSymbolInput('');
       setAmountUSD('');
+      setResolvedAsset(null);
     } finally {
       setIsSubmitting(false);
     }
@@ -78,81 +92,41 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
           <ShoppingCart className="h-7 w-7 text-primary" />
           Create Order
         </CardTitle>
-        <CardDescription>Manually place buy or sell orders for cryptocurrencies.</CardDescription>
+        <CardDescription>Manually place buy or sell orders for cryptocurrencies or other assets.</CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-6">
           <div>
-            <Label htmlFor="crypto-combobox-manual">Cryptocurrency</Label>
-            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-              <PopoverTrigger asChild>
-                <Button
-                  id="crypto-combobox-manual"
-                  variant="outline"
-                  role="combobox"
-                  aria-expanded={popoverOpen}
-                  className="w-full justify-between mt-1"
-                  disabled={internalIsLoading || isSubmitting}
-                >
-                  {selectedCrypto
-                    ? (
-                      <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
-                        <Image 
-                          src={selectedCrypto.logoUrl} 
-                          alt={`${selectedCrypto.name} logo`} 
-                          width={20} 
-                          height={20} 
-                          className="h-5 w-5 rounded-full"
-                          data-ai-hint={`${selectedCrypto.name} icon`}
-                        />
-                        <span className="overflow-hidden text-ellipsis whitespace-nowrap">
-                          {selectedCrypto.name} ({selectedCrypto.symbol})
-                        </span>
-                      </div>
-                    )
-                    : "Select asset..."}
-                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                <Command>
-                  <CommandInput placeholder="Search asset..." />
-                  <CommandList>
-                    <CommandEmpty>No asset found.</CommandEmpty>
-                    <CommandGroup>
-                      {cryptos.map((crypto) => (
-                        <CommandItem
-                          key={crypto.id}
-                          value={crypto.id} // Used by onSelect
-                          onSelect={(currentValue) => {
-                            setSelectedCryptoId(currentValue === selectedCryptoId ? '' : currentValue);
-                            setPopoverOpen(false);
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 h-4 w-4",
-                              selectedCryptoId === crypto.id ? "opacity-100" : "opacity-0"
-                            )}
-                          />
-                          <div className="flex items-center gap-2">
-                            <Image 
-                              src={crypto.logoUrl} 
-                              alt={`${crypto.name} logo`} 
-                              width={20} 
-                              height={20} 
-                              className="h-5 w-5 rounded-full"
-                              data-ai-hint={`${crypto.name} icon`}
-                            />
-                            {crypto.name} ({crypto.symbol}) - {formatCurrency(crypto.currentPrice)}
-                          </div>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
+            <Label htmlFor="asset-symbol-manual-input">Asset Symbol</Label>
+            <Input
+              id="asset-symbol-manual-input"
+              type="text"
+              value={assetSymbolInput}
+              onChange={(e) => setAssetSymbolInput(e.target.value)}
+              placeholder="e.g., BTC/USD or AAPL"
+              className="mt-1"
+              disabled={internalIsLoading || isSubmitting}
+              autoCapitalize="none"
+            />
+            {assetSymbolInput && !resolvedAsset && !internalIsLoading && (
+              <p className="text-xs text-destructive mt-1">Asset not found or not supported.</p>
+            )}
+            {resolvedAsset && (
+              <div className="mt-2 flex items-center gap-2 p-2 border rounded-md bg-muted/50">
+                <Image 
+                  src={resolvedAsset.logoUrl} 
+                  alt={`${resolvedAsset.name} logo`} 
+                  width={24} 
+                  height={24} 
+                  className="h-6 w-6 rounded-full"
+                  data-ai-hint={`${resolvedAsset.name} icon`}
+                />
+                <div>
+                  <p className="text-sm font-medium">{resolvedAsset.name} ({resolvedAsset.symbol})</p>
+                  <p className="text-xs text-muted-foreground">Current Price: {formatCurrency(resolvedAsset.currentPrice)}</p>
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
@@ -161,17 +135,17 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
               value={side}
               onValueChange={(value) => setSide(value as 'buy' | 'sell')}
               className="flex gap-4 mt-1"
-              disabled={internalIsLoading || isSubmitting}
+              disabled={internalIsLoading || isSubmitting || !resolvedAsset}
             >
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="buy" id="buy-order-manual" />
-                <Label htmlFor="buy-order-manual" className="flex items-center gap-1 cursor-pointer">
+                <RadioGroupItem value="buy" id="buy-order-manual" disabled={!resolvedAsset} />
+                <Label htmlFor="buy-order-manual" className={`flex items-center gap-1 ${!resolvedAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                   <TrendingUp className="h-4 w-4 text-primary" /> Buy
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="sell" id="sell-order-manual" />
-                <Label htmlFor="sell-order-manual" className="flex items-center gap-1 cursor-pointer">
+                <RadioGroupItem value="sell" id="sell-order-manual" disabled={!resolvedAsset} />
+                <Label htmlFor="sell-order-manual" className={`flex items-center gap-1 ${!resolvedAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                   <TrendingDown className="h-4 w-4 text-destructive" /> Sell
                 </Label>
               </div>
@@ -189,14 +163,14 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
                 onChange={(e) => setAmountUSD(e.target.value)}
                 placeholder="e.g., 100"
                 className="pl-8"
-                disabled={internalIsLoading || isSubmitting || !selectedCryptoId}
+                disabled={internalIsLoading || isSubmitting || !resolvedAsset}
                 min="0.01" 
                 step="any"
               />
             </div>
-            {selectedCrypto && parseFloat(amountUSD) > 0 && quantity > 0 && (
+            {resolvedAsset && parseFloat(amountUSD) > 0 && quantity > 0 && (
               <p className="text-xs text-muted-foreground mt-1">
-                Approx. {quantity.toFixed(8)} {selectedCrypto.symbol}
+                Approx. {quantity.toFixed(8)} {resolvedAsset.symbol}
               </p>
             )}
           </div>
@@ -204,7 +178,7 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
         <CardFooter>
           <Button 
             type="submit" 
-            disabled={internalIsLoading || isSubmitting || !selectedCryptoId || !amountUSD || parseFloat(amountUSD) <= 0} 
+            disabled={internalIsLoading || isSubmitting || !resolvedAsset || !amountUSD || parseFloat(amountUSD) <= 0} 
             className="w-full"
           >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -215,3 +189,4 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
     </Card>
   );
 }
+
