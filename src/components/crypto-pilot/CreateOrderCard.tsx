@@ -6,13 +6,15 @@ import type { CryptoCurrency } from '@/types/crypto';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { DollarSign, ShoppingCart, TrendingDown, TrendingUp, Loader2 } from 'lucide-react';
+import { DollarSign, ShoppingCart, TrendingDown, TrendingUp, Loader2, ChevronsUpDown, Check } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 interface CreateOrderCardProps {
   cryptos: CryptoCurrency[];
@@ -26,6 +28,7 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [amountUSD, setAmountUSD] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
   const { toast } = useToast();
 
   const selectedCrypto = cryptos.find(c => c.id === selectedCryptoId);
@@ -33,11 +36,9 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
     ? parseFloat(amountUSD) / selectedCrypto.currentPrice
     : 0;
 
-  // Effect to potentially clear amount or re-validate if selected crypto changes
   useEffect(() => {
     if (!selectedCrypto && amountUSD) {
-      // If the selected crypto becomes invalid (e.g. filtered out), consider resetting amount
-      // For now, just ensures selectedCrypto is valid for calculations
+      // Consider resetting amountUSD if selectedCrypto becomes invalid
     }
   }, [selectedCrypto, amountUSD]);
 
@@ -58,19 +59,11 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
       return;
     }
     
-    // For selling, Alpaca's API will ultimately check if the user has sufficient assets.
-    // A client-side check would require passing the portfolio into this component.
-
     setIsSubmitting(true);
     try {
       await onPlaceOrder(selectedCrypto, numericAmountUSD, side);
-      // Reset form fields on successful initiation. Toast for success is handled by parent.
       setSelectedCryptoId('');
       setAmountUSD('');
-      // setSide('buy'); // Optionally reset side, or keep user's last choice
-    } catch (error: any) {
-      // Error toast is likely handled by parent, but can add a fallback here if needed
-      // toast({ variant: 'destructive', title: 'Order Failed', description: error.message || 'Could not place order.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -90,33 +83,76 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-6">
           <div>
-            <Label htmlFor="crypto-select-manual">Cryptocurrency</Label>
-            <Select
-              value={selectedCryptoId}
-              onValueChange={setSelectedCryptoId}
-              disabled={internalIsLoading || isSubmitting}
-            >
-              <SelectTrigger id="crypto-select-manual">
-                <SelectValue placeholder="Select asset..." />
-              </SelectTrigger>
-              <SelectContent>
-                {cryptos.map(crypto => (
-                  <SelectItem key={crypto.id} value={crypto.id}>
-                    <div className="flex items-center gap-2">
-                      <Image 
-                        src={crypto.logoUrl} 
-                        alt={`${crypto.name} logo`} 
-                        width={20} 
-                        height={20} 
-                        className="h-5 w-5 rounded-full"
-                        data-ai-hint={`${crypto.name} icon`}
-                      />
-                      {crypto.name} ({crypto.symbol}) - {formatCurrency(crypto.currentPrice)}
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label htmlFor="crypto-combobox-manual">Cryptocurrency</Label>
+            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  id="crypto-combobox-manual"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={popoverOpen}
+                  className="w-full justify-between mt-1"
+                  disabled={internalIsLoading || isSubmitting}
+                >
+                  {selectedCrypto
+                    ? (
+                      <div className="flex items-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap">
+                        <Image 
+                          src={selectedCrypto.logoUrl} 
+                          alt={`${selectedCrypto.name} logo`} 
+                          width={20} 
+                          height={20} 
+                          className="h-5 w-5 rounded-full"
+                          data-ai-hint={`${selectedCrypto.name} icon`}
+                        />
+                        <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+                          {selectedCrypto.name} ({selectedCrypto.symbol})
+                        </span>
+                      </div>
+                    )
+                    : "Select asset..."}
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <Command>
+                  <CommandInput placeholder="Search asset..." />
+                  <CommandList>
+                    <CommandEmpty>No asset found.</CommandEmpty>
+                    <CommandGroup>
+                      {cryptos.map((crypto) => (
+                        <CommandItem
+                          key={crypto.id}
+                          value={crypto.id} // Used by onSelect
+                          onSelect={(currentValue) => {
+                            setSelectedCryptoId(currentValue === selectedCryptoId ? '' : currentValue);
+                            setPopoverOpen(false);
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedCryptoId === crypto.id ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          <div className="flex items-center gap-2">
+                            <Image 
+                              src={crypto.logoUrl} 
+                              alt={`${crypto.name} logo`} 
+                              width={20} 
+                              height={20} 
+                              className="h-5 w-5 rounded-full"
+                              data-ai-hint={`${crypto.name} icon`}
+                            />
+                            {crypto.name} ({crypto.symbol}) - {formatCurrency(crypto.currentPrice)}
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
           <div>
@@ -154,7 +190,7 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
                 placeholder="e.g., 100"
                 className="pl-8"
                 disabled={internalIsLoading || isSubmitting || !selectedCryptoId}
-                min="0.01" // Minimum realistic trade amount
+                min="0.01" 
                 step="any"
               />
             </div>
