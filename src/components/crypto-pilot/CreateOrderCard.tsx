@@ -1,8 +1,7 @@
-
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import type { CryptoCurrency } from '@/types/crypto';
+import type { CryptoCurrency, CryptoAsset } from '@/types/crypto';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -14,15 +13,23 @@ import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 
 interface CreateOrderCardProps {
-  cryptos: CryptoCurrency[];
+  cryptos: CryptoCurrency[]; // Assets with live market data
+  allSupportedAssets: CryptoAsset[]; // All defined assets for symbol recognition
   balance: number;
   onPlaceOrder: (crypto: CryptoCurrency, amountUSD: number, side: 'buy' | 'sell') => Promise<void>;
   isLoading?: boolean; // For parent-level loading state disabling interactions
 }
 
-export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: parentIsLoading }: CreateOrderCardProps) {
+export function CreateOrderCard({ 
+  cryptos, 
+  allSupportedAssets, 
+  balance, 
+  onPlaceOrder, 
+  isLoading: parentIsLoading 
+}: CreateOrderCardProps) {
   const [assetSymbolInput, setAssetSymbolInput] = useState<string>('');
-  const [resolvedAsset, setResolvedAsset] = useState<CryptoCurrency | null>(null);
+  const [resolvedAsset, setResolvedAsset] = useState<CryptoCurrency | null>(null); // For asset with live data
+  const [matchedDefinedAsset, setMatchedDefinedAsset] = useState<CryptoAsset | null>(null); // For asset found in master list
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
   const [amountUSD, setAmountUSD] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -30,31 +37,52 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
 
   useEffect(() => {
     if (assetSymbolInput) {
-      const foundAsset = cryptos.find(
-        (c) => c.displaySymbol.toLowerCase() === assetSymbolInput.toLowerCase().trim()
+      const symbolToFind = assetSymbolInput.toLowerCase().trim();
+      
+      const definedAsset = allSupportedAssets.find(
+        (asset) => asset.displaySymbol.toLowerCase() === symbolToFind
       );
-      setResolvedAsset(foundAsset || null);
+      setMatchedDefinedAsset(definedAsset || null);
+
+      if (definedAsset) {
+        const liveDataForAsset = cryptos.find(
+          (crypto) => crypto.displaySymbol.toLowerCase() === symbolToFind
+        );
+        setResolvedAsset(liveDataForAsset || null);
+      } else {
+        setResolvedAsset(null);
+      }
     } else {
+      setMatchedDefinedAsset(null);
       setResolvedAsset(null);
     }
-  }, [assetSymbolInput, cryptos]);
+  }, [assetSymbolInput, allSupportedAssets, cryptos]);
+
 
   const quantity = resolvedAsset && parseFloat(amountUSD) > 0 && resolvedAsset.currentPrice > 0
     ? parseFloat(amountUSD) / resolvedAsset.currentPrice
     : 0;
 
   useEffect(() => {
-    if (!resolvedAsset && amountUSD) {
-      // Optionally reset amountUSD if resolvedAsset becomes invalid and an amount was entered.
-      // setAmountUSD(''); 
+    // If the matched defined asset changes (e.g. user types a new valid symbol)
+    // but there's no live data for it (resolvedAsset is null),
+    // we might want to clear the amount, or ensure controls depending on resolvedAsset are disabled.
+    // Current logic already disables controls if resolvedAsset is null, which is good.
+    if (!resolvedAsset && matchedDefinedAsset && amountUSD) {
+      // Consider if amountUSD should be cleared if price becomes unavailable for a selected asset.
+      // For now, let's keep it, as re-enabling might happen if price data comes back.
     }
-  }, [resolvedAsset, amountUSD]);
+  }, [resolvedAsset, matchedDefinedAsset, amountUSD]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!resolvedAsset || !assetSymbolInput) {
-      toast({ variant: 'destructive', title: 'Missing Information', description: 'Please enter a valid asset symbol and ensure it is recognized.' });
+    if (!matchedDefinedAsset || !assetSymbolInput) {
+      toast({ variant: 'destructive', title: 'Invalid Asset', description: 'Please enter a valid asset symbol.' });
       return;
+    }
+    if (!resolvedAsset) {
+        toast({ variant: 'destructive', title: 'Price Unavailable', description: 'Live pricing data is not available for this asset. Cannot place order.' });
+        return;
     }
     if (!amountUSD) {
       toast({ variant: 'destructive', title: 'Missing Information', description: 'Please enter an amount.' });
@@ -74,16 +102,18 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
     
     setIsSubmitting(true);
     try {
-      await onPlaceOrder(resolvedAsset, numericAmountUSD, side);
+      await onPlaceOrder(resolvedAsset, numericAmountUSD, side); // onPlaceOrder expects CryptoCurrency (with price)
       setAssetSymbolInput('');
       setAmountUSD('');
+      setMatchedDefinedAsset(null);
       setResolvedAsset(null);
     } finally {
       setIsSubmitting(false);
     }
   };
   
-  const internalIsLoading = parentIsLoading || cryptos.length === 0;
+  const internalIsLoading = parentIsLoading || cryptos.length === 0 && allSupportedAssets.length === 0;
+  const canTradeAsset = !!resolvedAsset; // True only if we have live price data
 
   return (
     <Card className="shadow-lg">
@@ -108,22 +138,26 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
               disabled={internalIsLoading || isSubmitting}
               autoCapitalize="none"
             />
-            {assetSymbolInput && !resolvedAsset && !internalIsLoading && (
+            {assetSymbolInput && !matchedDefinedAsset && !internalIsLoading && (
               <p className="text-xs text-destructive mt-1">Asset not found or not supported.</p>
             )}
-            {resolvedAsset && (
+            {matchedDefinedAsset && (
               <div className="mt-2 flex items-center gap-2 p-2 border rounded-md bg-muted/50">
                 <Image 
-                  src={resolvedAsset.logoUrl} 
-                  alt={`${resolvedAsset.name} logo`} 
+                  src={matchedDefinedAsset.logoUrl} 
+                  alt={`${matchedDefinedAsset.name} logo`} 
                   width={24} 
                   height={24} 
                   className="h-6 w-6 rounded-full"
-                  data-ai-hint={`${resolvedAsset.name} icon`}
+                  data-ai-hint={`${matchedDefinedAsset.name} icon`}
                 />
                 <div>
-                  <p className="text-sm font-medium">{resolvedAsset.name} ({resolvedAsset.symbol})</p>
-                  <p className="text-xs text-muted-foreground">Current Price: {formatCurrency(resolvedAsset.currentPrice)}</p>
+                  <p className="text-sm font-medium">{matchedDefinedAsset.name} ({matchedDefinedAsset.symbol})</p>
+                  {resolvedAsset ? (
+                     <p className="text-xs text-muted-foreground">Current Price: {formatCurrency(resolvedAsset.currentPrice)}</p>
+                  ) : assetSymbolInput && matchedDefinedAsset ? ( // Only show if user has typed and matched an asset
+                    <p className="text-xs text-amber-500">Price data unavailable. Trading disabled.</p>
+                  ) : null}
                 </div>
               </div>
             )}
@@ -135,17 +169,17 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
               value={side}
               onValueChange={(value) => setSide(value as 'buy' | 'sell')}
               className="flex gap-4 mt-1"
-              disabled={internalIsLoading || isSubmitting || !resolvedAsset}
+              disabled={internalIsLoading || isSubmitting || !canTradeAsset}
             >
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="buy" id="buy-order-manual" disabled={!resolvedAsset} />
-                <Label htmlFor="buy-order-manual" className={`flex items-center gap-1 ${!resolvedAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                <RadioGroupItem value="buy" id="buy-order-manual" disabled={!canTradeAsset} />
+                <Label htmlFor="buy-order-manual" className={`flex items-center gap-1 ${!canTradeAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                   <TrendingUp className="h-4 w-4 text-primary" /> Buy
                 </Label>
               </div>
               <div className="flex items-center space-x-2">
-                <RadioGroupItem value="sell" id="sell-order-manual" disabled={!resolvedAsset} />
-                <Label htmlFor="sell-order-manual" className={`flex items-center gap-1 ${!resolvedAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
+                <RadioGroupItem value="sell" id="sell-order-manual" disabled={!canTradeAsset} />
+                <Label htmlFor="sell-order-manual" className={`flex items-center gap-1 ${!canTradeAsset ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}>
                   <TrendingDown className="h-4 w-4 text-destructive" /> Sell
                 </Label>
               </div>
@@ -163,7 +197,7 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
                 onChange={(e) => setAmountUSD(e.target.value)}
                 placeholder="e.g., 100"
                 className="pl-8"
-                disabled={internalIsLoading || isSubmitting || !resolvedAsset}
+                disabled={internalIsLoading || isSubmitting || !canTradeAsset}
                 min="0.01" 
                 step="any"
               />
@@ -178,7 +212,7 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
         <CardFooter>
           <Button 
             type="submit" 
-            disabled={internalIsLoading || isSubmitting || !resolvedAsset || !amountUSD || parseFloat(amountUSD) <= 0} 
+            disabled={internalIsLoading || isSubmitting || !canTradeAsset || !amountUSD || parseFloat(amountUSD) <= 0} 
             className="w-full"
           >
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -189,4 +223,3 @@ export function CreateOrderCard({ cryptos, balance, onPlaceOrder, isLoading: par
     </Card>
   );
 }
-

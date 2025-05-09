@@ -1,4 +1,3 @@
-
 'use client';
 
 import type React from 'react';
@@ -353,6 +352,7 @@ export default function CryptoPilotClientPage() {
             />
             <CreateOrderCard
               cryptos={trendingCryptos} 
+              allSupportedAssets={SUPPORTED_CRYPTO_ASSETS}
               balance={balance}
               onPlaceOrder={handlePlaceManualOrder}
               isLoading={isPageLoading || trendingCryptos.length === 0}
