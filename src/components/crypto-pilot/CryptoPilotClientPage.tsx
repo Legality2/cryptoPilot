@@ -1,4 +1,3 @@
-
 'use client';
 
 import type React from 'react';
@@ -84,8 +83,8 @@ export default function CryptoPilotClientPage() {
   };
 
   const mapAlpacaSnapshotToCryptoCurrency = (
-    snapshot: AlpacaSnapshot,
-    asset: CryptoAsset
+    snapshot: AlpacaSnapshot, // snapshot.symbol is like "BTCUSD"
+    asset: CryptoAsset // asset has all details including displaySymbol "BTC/USD"
   ): CryptoCurrency => {
     const currentPrice = snapshot.latestTrade?.p || 0;
     const prevClose = snapshot.prevDailyBar?.c || currentPrice; // Fallback to current price if no prev close
@@ -108,8 +107,7 @@ export default function CryptoPilotClientPage() {
         toast({ variant: 'destructive', title: 'Error fetching account', description: accountData.error });
       } else {
         setBalance(parseFloat(accountData.cash));
-        // Use current equity as initial if performance data is empty, or first point of portfolio history
-         setInitialPortfolioEquity(parseFloat(accountData.equity)); 
+        setInitialPortfolioEquity(parseFloat(accountData.equity)); 
       }
 
       const positionsData = await fetchPositions();
@@ -123,29 +121,30 @@ export default function CryptoPilotClientPage() {
         setPortfolio(mappedPortfolio);
       }
 
-      const ordersData = await fetchOrders('filled', 20); // Fetch last 20 filled orders
+      const ordersData = await fetchOrders('filled', 20); 
       if ('error' in ordersData) {
         toast({ variant: 'destructive', title: 'Error fetching orders', description: ordersData.error });
       } else {
         setTradeHistory(ordersData.map(mapAlpacaOrderToTrade));
       }
 
-      const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.alpacaSymbol);
+      // Use asset.displaySymbol (e.g., "BTC/USD") for fetching snapshots
+      const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.displaySymbol);
       const snapshotsData = await fetchCryptoSnapshots(snapshotSymbols);
       if ('error' in snapshotsData) {
         toast({ variant: 'destructive', title: 'Error fetching market data', description: snapshotsData.error });
       } else {
         const cryptos = SUPPORTED_CRYPTO_ASSETS.map(asset => {
-          const snapshot = snapshotsData[asset.alpacaSymbol];
+          // Access snapshotsData using asset.displaySymbol as key
+          const snapshot = snapshotsData[asset.displaySymbol];
           return snapshot ? mapAlpacaSnapshotToCryptoCurrency(snapshot, asset) : null;
         }).filter(c => c !== null) as CryptoCurrency[];
         setTrendingCryptos(cryptos);
       }
       
-      const historyData = await fetchPortfolioHistory('1M'); // Fetch 1 month history
+      const historyData = await fetchPortfolioHistory('1M'); 
       if ('error' in historyData) {
           toast({ variant: 'destructive', title: 'Error fetching portfolio history', description: historyData.error });
-          // Fallback or set empty performance data
           setPerformanceData([{ timestamp: Date.now(), date: format(new Date(), 'MMM d, HH:mm'), value: parseFloat(accountData.equity || '0') }]);
       } else {
           const mappedPerformanceData: PerformanceDataPoint[] = [];
@@ -155,7 +154,7 @@ export default function CryptoPilotClientPage() {
           timestamps.forEach((ts, index) => {
               if (equities[index] !== null && equities[index] !== undefined) {
                   mappedPerformanceData.push({
-                      timestamp: ts * 1000, // Alpaca uses seconds
+                      timestamp: ts * 1000, 
                       date: format(new Date(ts * 1000), 'MMM d'),
                       value: equities[index] as number,
                   });
@@ -163,14 +162,10 @@ export default function CryptoPilotClientPage() {
           });
           if (mappedPerformanceData.length > 0) {
              setPerformanceData(mappedPerformanceData);
-             // Set initial portfolio equity from the first data point if available
-             // setInitialPortfolioEquity(mappedPerformanceData[0].value);
           } else if (accountData && !('error' in accountData)) {
-             // Fallback if history is empty but account data exists
              setPerformanceData([{ timestamp: Date.now(), date: format(new Date(), 'MMM d, HH:mm'), value: parseFloat(accountData.equity) }]);
           }
       }
-
 
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Failed to load data', description: e.message });
@@ -183,22 +178,22 @@ export default function CryptoPilotClientPage() {
     loadInitialData();
   }, [loadInitialData]);
 
-  // Simulate price fluctuations (remove if using live Alpaca updates or WebSockets)
-  // For this exercise, we'll keep a simpler refresh interval for snapshots.
   useEffect(() => {
     const interval = setInterval(async () => {
-      if (isLoading) return;
+      if (isLoading) return; // Don't refresh if initial load is still in progress
       try {
-        const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.alpacaSymbol);
+        // Use asset.displaySymbol (e.g., "BTC/USD") for fetching snapshots
+        const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.displaySymbol);
         const snapshotsData = await fetchCryptoSnapshots(snapshotSymbols);
+
         if (!('error' in snapshotsData)) {
           const cryptos = SUPPORTED_CRYPTO_ASSETS.map(asset => {
-            const snapshot = snapshotsData[asset.alpacaSymbol];
+             // Access snapshotsData using asset.displaySymbol as key
+            const snapshot = snapshotsData[asset.displaySymbol];
             return snapshot ? mapAlpacaSnapshotToCryptoCurrency(snapshot, asset) : null;
           }).filter(c => c !== null) as CryptoCurrency[];
           setTrendingCryptos(cryptos);
           
-          // Also refetch portfolio to update current prices and P/L
           const positionsData = await fetchPositions();
           if (!('error' in positionsData)) {
              const assetMap = new Map(SUPPORTED_CRYPTO_ASSETS.map(asset => [asset.displaySymbol, asset]));
@@ -208,20 +203,16 @@ export default function CryptoPilotClientPage() {
             setPortfolio(mappedPortfolio);
           }
 
-          // Refetch account for balance if needed, or rely on portfolio updates
            const accountData = await fetchAccountData();
            if (!('error' in accountData)) {
              setBalance(parseFloat(accountData.cash));
-             // Potentially update performance graph with latest equity
              const currentEquity = parseFloat(accountData.equity);
              setPerformanceData(prevData => {
                 const lastDataPoint = prevData[prevData.length -1];
-                // Add new point only if time has passed significantly or value changed
-                if(!lastDataPoint || (Date.now() - lastDataPoint.timestamp > 60000)){ // e.g. 1 minute
+                if(!lastDataPoint || (Date.now() - lastDataPoint.timestamp > 60000)){ 
                     return [...prevData, { timestamp: Date.now(), date: format(new Date(), 'MMM d, HH:mm'), value: currentEquity }].slice(-100);
                 }
-                // else update last point if recent
-                else if (lastDataPoint && Date.now() - lastDataPoint.timestamp < 300000) { // 5 mins
+                else if (lastDataPoint && Date.now() - lastDataPoint.timestamp < 300000) { 
                     const updatedData = [...prevData];
                     updatedData[updatedData.length - 1] = { ...lastDataPoint, value: currentEquity, timestamp: Date.now(), date: format(new Date(), 'MMM d, HH:mm') };
                     return updatedData;
@@ -229,17 +220,17 @@ export default function CryptoPilotClientPage() {
                 return prevData;
              });
            }
-
         }
       } catch (error) {
         console.warn("Failed to refresh crypto data:", error);
+        // Optionally, inform user via toast for persistent refresh failures
+        // toast({ variant: 'destructive', title: 'Market Data Refresh Failed', description: 'Could not update market prices.'});
       }
-    }, 30000); // Refresh every 30 seconds
+    }, 30000); 
     return () => clearInterval(interval);
-  }, [isLoading]);
+  }, [isLoading, toast]); // Added toast to dependency array
 
   const handleSimulatePurchaseFromAI = async (crypto: CryptoCurrency, amountUSD: number) => {
-    // This function is specific to the AI TradePanel's "buy" recommendation flow
     const qty = amountUSD / crypto.currentPrice; 
 
     if (balance < amountUSD) {
@@ -286,16 +277,14 @@ export default function CryptoPilotClientPage() {
     }
   };
   
-  if (isLoading && trendingCryptos.length === 0) { // Show loading only on initial full load
+  if (isLoading && trendingCryptos.length === 0) { 
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center">
             <AppHeader />
             <p className="text-xl mt-8">Loading CryptoPilot Dashboard...</p>
-            {/* You can add a spinner here */}
         </div>
     );
   }
-
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -308,7 +297,7 @@ export default function CryptoPilotClientPage() {
               portfolio={portfolio}
               initialBalance={initialPortfolioEquity} 
             />
-            <PerformanceGraph data={performanceData} />
+            <PerformanceGraph data={performanceData} isLoading={isLoading && performanceData.length <=1 && !initialPortfolioEquity}/>
             <TransactionHistory trades={tradeHistory} />
           </div>
 

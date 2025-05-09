@@ -1,4 +1,3 @@
-
 import alpaca from '@/config/alpaca';
 import type { AlpacaAccount, AlpacaPosition, AlpacaOrder, AlpacaSnapshot, AlpacaPortfolioHistory } from '@/types/crypto';
 
@@ -36,24 +35,18 @@ export async function getAlpacaOrders(status: string = 'filled', limit: number =
 }
 
 export async function getAlpacaCryptoSnapshots(symbols: string[]): Promise<Record<string, AlpacaSnapshot>> {
-  // Alpaca expects symbols like "BTCUSD,ETHUSD"
-  const symbolsString = symbols.join(',');
+  // `symbols` is an array of displaySymbols, e.g., ['BTC/USD', 'ETH/USD']
+  // The Alpaca SDK's getCryptoSnapshots method can accept this array directly or a comma-separated string.
+  // It returns a Map<string, AlpacaSnapshot> where keys are 'BTC/USD', etc.
   try {
-    const snapshots = await alpaca.getCryptoSnapshots(symbolsString);
-    // The SDK might return an array or object depending on version and context.
-    // Ensure it's consistently an object keyed by symbol.
-    if (Array.isArray(snapshots)) {
-        const snapshotMap: Record<string, AlpacaSnapshot> = {};
-        snapshots.forEach((snap: any) => {
-            if (snap && snap.symbol) {
-                snapshotMap[snap.symbol] = snap as AlpacaSnapshot;
-            }
-        });
-        return snapshotMap;
-    }
-    return snapshots as Record<string, AlpacaSnapshot>;
+    const snapshotsMap: Map<string, AlpacaSnapshot> = await alpaca.getCryptoSnapshots(symbols);
+
+    // Convert Map to Record
+    // The keys in the map (and thus the record) will be the displaySymbols like 'BTC/USD'.
+    return Object.fromEntries(snapshotsMap) as Record<string, AlpacaSnapshot>;
+
   } catch (error) {
-    console.error('Error fetching Alpaca crypto snapshots:', error);
+    console.error('Error fetching Alpaca crypto snapshots for symbols:', symbols, error);
     throw error;
   }
 }
@@ -68,7 +61,7 @@ export async function submitAlpacaOrder(
   try {
     const order = await alpaca.createOrder({
       symbol,
-      qty: String(qty), // Alpaca expects qty as string for crypto sometimes
+      qty: String(qty), 
       side,
       type,
       time_in_force,
@@ -81,12 +74,8 @@ export async function submitAlpacaOrder(
 }
 
 export async function getAlpacaPortfolioHistory(period: string = '1M', timeframe?: '1D' | '1H' ): Promise<AlpacaPortfolioHistory> {
-  // timeframe: If not specified, it will be chosen automatically based on the period value.
-  // Defaults to 1Min for one day period, 15Min for one week period, 1D for one month period and 1D for one year period.
   try {
     const history = await alpaca.getPortfolioHistory({ period, timeframe });
-    // Ensure all arrays in history have the same length by padding with null if necessary
-    // This is crucial for Recharts if some arrays are shorter.
     const timestamps = history.timestamp || [];
     const maxLength = timestamps.length;
 
@@ -96,7 +85,7 @@ export async function getAlpacaPortfolioHistory(period: string = '1M', timeframe
       while (newArr.length < maxLength) {
         newArr.push(null);
       }
-      return newArr.slice(0, maxLength); // Truncate if longer, though unlikely
+      return newArr.slice(0, maxLength); 
     };
     
     return {
