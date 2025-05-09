@@ -7,16 +7,46 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatCurrency(amount: number, currency: string = 'USD', maximumFractionDigits?: number): string {
-  const effectiveMaxFractionDigits = maximumFractionDigits !== undefined
-    ? maximumFractionDigits
-    : (currency === 'USD' && Math.abs(amount) >=1) || Math.abs(amount) === 0 ? 2 : (Math.abs(amount) < 0.0001 ? 8 : 6);
+  let minDigitsDefault = 2;
+  let maxDigitsDefault;
+
+  // Determine default maxDigits if not provided
+  if (currency === 'USD' && Math.abs(amount) >= 1 || Math.abs(amount) === 0) {
+    maxDigitsDefault = 2;
+  } else if (Math.abs(amount) < 0.0001 && Math.abs(amount) !== 0) {
+    maxDigitsDefault = 8;
+  } else {
+    maxDigitsDefault = 6;
+  }
+
+  let finalMinDigits = minDigitsDefault;
+  let finalMaxDigits = maximumFractionDigits !== undefined ? maximumFractionDigits : maxDigitsDefault;
+
+  if (maximumFractionDigits !== undefined) {
+    // If maximumFractionDigits is explicitly provided, it dictates the precision.
+    // minDigits should not exceed this.
+    finalMinDigits = Math.min(minDigitsDefault, maximumFractionDigits);
+    // Ensure minDigits is not less than 0
+    finalMinDigits = Math.max(0, finalMinDigits);
+  }
+  
+  // Ensure maxDigits is not less than minDigits
+  if (finalMaxDigits < finalMinDigits) {
+    finalMaxDigits = finalMinDigits;
+  }
+
+  // Ensure digits are within valid range for Intl.NumberFormat (typically 0-20)
+  finalMinDigits = Math.max(0, Math.min(20, finalMinDigits));
+  finalMaxDigits = Math.max(0, Math.min(20, finalMaxDigits));
+  // Final check: min must be <= max
+  finalMinDigits = Math.min(finalMinDigits, finalMaxDigits);
 
 
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: currency || 'USD', // Ensure currency is not empty
-    minimumFractionDigits: 2, // Keep minimum 2 for consistency unless very small
-    maximumFractionDigits: effectiveMaxFractionDigits,
+    minimumFractionDigits: finalMinDigits,
+    maximumFractionDigits: finalMaxDigits,
   }).format(amount);
 }
 
@@ -30,7 +60,7 @@ export function formatTimestamp(timestamp: number): string {
       month: 'short',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit', // Corrected: removed extra single quote
+      minute: '2-digit',
   });
 }
 
