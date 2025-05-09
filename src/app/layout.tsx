@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { GeistSans } from 'geist/font/sans';
-import { GeistMono } from 'geist/font/mono';
+// import { GeistMono } from 'geist/font/mono'; // This line caused a "Module not found" error
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster";
 
-// Using the direct imports for GeistSans and GeistMono
+// Using the direct imports for GeistSans
 // const geistSans = GeistSans; // This line is not strictly necessary if using template literal directly
-// const geistMono = GeistMono; // This line is not strictly necessary if using template literal directly
 
 export const metadata: Metadata = {
   title: 'CryptoPilot',
@@ -19,11 +18,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark"> {/* Force dark theme at HTML level */}
-      <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
+    <>
+    <html>
+      <body className={`${GeistSans.variable} font-sans antialiased`}> {/* Removed GeistMono.variable */}
         {children}
         <Toaster />
       </body>
     </html>
+    </>
   );
 }
