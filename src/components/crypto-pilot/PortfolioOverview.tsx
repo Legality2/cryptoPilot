@@ -6,13 +6,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import Image from 'next/image';
-import { Wallet, TrendingUp as TrendingUpIcon, Scale, ArrowDown } from 'lucide-react'; // Added ArrowDown
+import { Wallet, TrendingUp as TrendingUpIcon, Scale, ArrowDown } from 'lucide-react';
 import { formatCurrency, formatPercentage } from '@/lib/utils';
 
 interface PortfolioOverviewProps {
-  balance: number; // Cash balance from Alpaca
-  portfolio: PortfolioItem[]; // Alpaca positions
-  initialBalance: number; // This should be the initial equity of the paper account or a chosen baseline
+  balance: number; 
+  portfolio: PortfolioItem[]; 
+  initialBalance: number; 
 }
 
 export function PortfolioOverview({ balance, portfolio, initialBalance }: PortfolioOverviewProps) {
@@ -54,7 +54,7 @@ export function PortfolioOverview({ balance, portfolio, initialBalance }: Portfo
             Current Holdings
           </h3>
           {portfolio.length === 0 ? (
-            <p className="text-muted-foreground">You currently have no holdings. Simulate a purchase to get started!</p>
+            <p className="text-muted-foreground">You currently have no holdings. Simulate a purchase or wait for market activity.</p>
           ) : (
             <ScrollArea className="h-[300px] rounded-md border">
               <Table>
@@ -79,15 +79,15 @@ export function PortfolioOverview({ balance, portfolio, initialBalance }: Portfo
                               width={24}
                               height={24}
                               className="rounded-full"
-                              data-ai-hint={`${item.name} icon`}
+                              data-ai-hint={item.assetClass === 'stock' ? `${item.symbol} stock` : `${item.name} crypto`}
                             />
                             <div>
                               <div className="font-medium text-sm">{item.name}</div>
-                              <div className="text-xs text-muted-foreground">{item.symbol}</div>
+                              <div className="text-xs text-muted-foreground">{item.symbol} ({item.assetClass})</div>
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-right font-mono text-sm">{item.amount.toFixed(6)}</TableCell>
+                        <TableCell className="text-right font-mono text-sm">{item.amount.toFixed(item.assetClass === 'crypto' ? 6 : 2)}</TableCell>
                         <TableCell className="text-right font-mono text-sm hidden sm:table-cell">{formatCurrency(item.averageBuyPrice)}</TableCell>
                         <TableCell className="text-right font-mono text-sm">{formatCurrency(item.currentPrice)}</TableCell>
                         <TableCell className="text-right font-mono text-sm">{formatCurrency(item.marketValue)}</TableCell>

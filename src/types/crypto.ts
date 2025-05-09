@@ -27,9 +27,10 @@ export interface AlpacaTrade { // Renamed from Trade to avoid conflict with Alpa
 }
 
 export interface PortfolioItem {
-  cryptoId: string; // Matches CryptoAsset.id e.g., 'BTC/USD'
-  symbol: string; // e.g. 'BTC' (asset symbol from Alpaca position)
-  name: string; // Resolved name
+  assetClass: 'crypto' | 'stock'; // Differentiates asset type
+  cryptoId: string; // Matches CryptoAsset.id (e.g., 'BTC/USD') or stock symbol (e.g., 'AAPL')
+  symbol: string; // e.g. 'BTC' or 'AAPL' (asset symbol from Alpaca position)
+  name: string; // Resolved name or symbol
   logoUrl: string; // Resolved logo
   amount: number; // qty from Alpaca position
   averageBuyPrice: number; // avg_entry_price from Alpaca position
@@ -66,8 +67,10 @@ export interface AlpacaAccount {
 
 export interface AlpacaPosition {
   asset_id: string;
-  symbol: string; // e.g., BTC/USD
+  symbol: string; // e.g., BTC/USD for crypto, AAPL for stock
+  asset_class: 'us_equity' | 'crypto' | string; // Added asset_class
   qty: string;
+  qty_available?: string; // Number of shares available to trade (especially for stocks)
   avg_entry_price: string;
   market_value: string;
   current_price: string;

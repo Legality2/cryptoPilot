@@ -27,7 +27,7 @@ import {
 
 import { AppHeader } from './AppHeader';
 import { TrendingCryptosDisplay } from './TrendingCryptosDisplay';
-import { TopGainersCard } from './TopGainersCard'; // Import the new card
+import { TopGainersCard } from './TopGainersCard';
 import { TradePanel } from './TradePanel';
 import { PortfolioOverview } from './PortfolioOverview';
 import { PerformanceGraph } from './PerformanceGraph';
@@ -50,26 +50,56 @@ export default function CryptoPilotClientPage() {
 
   const { toast } = useToast();
 
-  const mapAlpacaPositionToPortfolioItem = (
+  const mapAlpacaPositionToPortfolioItem = useCallback((
     position: AlpacaPosition,
-    assetMap: Map<string, CryptoAsset>
+    cryptoAssetMap: Map<string, CryptoAsset>
   ): PortfolioItem | null => {
-    const assetDetails = assetMap.get(position.symbol); // position.symbol is like "BTC/USD"
-    if (!assetDetails) return null;
+    const qtyValue = position.asset_class === 'us_equity' && typeof position.qty_available === 'string'
+      ? position.qty_available
+      : position.qty;
+    const amount = parseFloat(qtyValue);
 
-    return {
-      cryptoId: assetDetails.id,
-      symbol: position.symbol.split('/')[0], // Display 'BTC' from 'BTC/USD'
-      name: assetDetails.name,
-      logoUrl: assetDetails.logoUrl,
-      amount: parseFloat(position.qty),
-      averageBuyPrice: parseFloat(position.avg_entry_price),
-      currentPrice: parseFloat(position.current_price),
-      marketValue: parseFloat(position.market_value),
-      unrealizedPl: parseFloat(position.unrealized_pl),
-      unrealizedPlpc: parseFloat(position.unrealized_plpc),
-    };
-  };
+    if (position.asset_class === 'crypto') {
+      const assetDetails = cryptoAssetMap.get(position.symbol); // e.g. "BTC/USD"
+      const baseSymbol = position.symbol.includes('/') ? position.symbol.split('/')[0] : position.symbol;
+      const logoUrl = assetDetails 
+        ? assetDetails.logoUrl 
+        : `https://picsum.photos/seed/${baseSymbol.toLowerCase()}/32/32`;
+      const name = assetDetails ? assetDetails.name : baseSymbol;
+
+      return {
+        assetClass: 'crypto',
+        cryptoId: position.symbol, // Use the full symbol like "BTC/USD" as ID
+        symbol: baseSymbol, // e.g. "BTC"
+        name: name,
+        logoUrl: logoUrl,
+        amount: amount,
+        averageBuyPrice: parseFloat(position.avg_entry_price),
+        currentPrice: parseFloat(position.current_price),
+        marketValue: parseFloat(position.market_value),
+        unrealizedPl: parseFloat(position.unrealized_pl),
+        unrealizedPlpc: parseFloat(position.unrealized_plpc),
+      };
+    } else if (position.asset_class === 'us_equity') {
+      return {
+        assetClass: 'stock',
+        cryptoId: position.symbol, // Use stock symbol (e.g. "AAPL") as ID
+        symbol: position.symbol, // e.g. "AAPL"
+        name: position.symbol,   // Use symbol as name for stocks
+        logoUrl: `https://picsum.photos/seed/${position.symbol.toLowerCase()}/32/32`, // Generic logo seeded by stock symbol
+        amount: amount,
+        averageBuyPrice: parseFloat(position.avg_entry_price),
+        currentPrice: parseFloat(position.current_price),
+        marketValue: parseFloat(position.market_value),
+        unrealizedPl: parseFloat(position.unrealized_pl),
+        unrealizedPlpc: parseFloat(position.unrealized_plpc),
+      };
+    }
+    
+    console.warn(`Unhandled asset class or missing asset_class for position: ${position.symbol}, class: ${position.asset_class}`);
+    return null;
+  }, []);
+
 
   const mapAlpacaOrderToTrade = (order: AlpacaOrder): AlpacaTrade => {
     return {
@@ -85,11 +115,11 @@ export default function CryptoPilotClientPage() {
   };
 
   const mapAlpacaSnapshotToCryptoCurrency = (
-    snapshot: AlpacaSnapshot, // snapshot.symbol is like "BTCUSD"
-    asset: CryptoAsset // asset has all details including displaySymbol "BTC/USD"
+    snapshot: AlpacaSnapshot, 
+    asset: CryptoAsset 
   ): CryptoCurrency => {
     const currentPrice = snapshot.latestTrade?.p || 0;
-    const prevClose = snapshot.prevDailyBar?.c || currentPrice; // Fallback to current price if no prev close
+    const prevClose = snapshot.prevDailyBar?.c || currentPrice; 
     const change24h = prevClose !== 0 ? ((currentPrice - prevClose) / prevClose) * 100 : 0;
     
     return {
@@ -97,7 +127,6 @@ export default function CryptoPilotClientPage() {
       currentPrice: currentPrice,
       volume24h: snapshot.dailyBar?.v || 0,
       change24h: change24h,
-      // sparkline can be added if desired, Alpaca might have historical bars for this
     };
   };
   
@@ -113,12 +142,12 @@ export default function CryptoPilotClientPage() {
       }
 
       const positionsData = await fetchPositions();
-      const assetMap = new Map(SUPPORTED_CRYPTO_ASSETS.map(asset => [asset.displaySymbol, asset]));
+      const cryptoAssetMap = new Map(SUPPORTED_CRYPTO_ASSETS.map(asset => [asset.displaySymbol, asset]));
       if ('error' in positionsData) {
         toast({ variant: 'destructive', title: 'Error fetching positions', description: positionsData.error });
       } else {
         const mappedPortfolio = positionsData
-          .map(pos => mapAlpacaPositionToPortfolioItem(pos, assetMap))
+          .map(pos => mapAlpacaPositionToPortfolioItem(pos, cryptoAssetMap))
           .filter(item => item !== null) as PortfolioItem[];
         setPortfolio(mappedPortfolio);
       }
@@ -130,14 +159,12 @@ export default function CryptoPilotClientPage() {
         setTradeHistory(ordersData.map(mapAlpacaOrderToTrade));
       }
 
-      // Use asset.displaySymbol (e.g., "BTC/USD") for fetching snapshots
       const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.displaySymbol);
       const snapshotsData = await fetchCryptoSnapshots(snapshotSymbols);
       if ('error' in snapshotsData) {
         toast({ variant: 'destructive', title: 'Error fetching market data', description: snapshotsData.error });
       } else {
         const cryptos = SUPPORTED_CRYPTO_ASSETS.map(asset => {
-          // Access snapshotsData using asset.displaySymbol as key
           const snapshot = snapshotsData[asset.displaySymbol];
           return snapshot ? mapAlpacaSnapshotToCryptoCurrency(snapshot, asset) : null;
         }).filter(c => c !== null) as CryptoCurrency[];
@@ -174,7 +201,7 @@ export default function CryptoPilotClientPage() {
     } finally {
       setIsLoading(false);
     }
-  }, [toast]);
+  }, [toast, mapAlpacaPositionToPortfolioItem]);
 
   useEffect(() => {
     loadInitialData();
@@ -182,15 +209,13 @@ export default function CryptoPilotClientPage() {
 
   useEffect(() => {
     const interval = setInterval(async () => {
-      if (isLoading) return; // Don't refresh if initial load is still in progress
+      if (isLoading) return; 
       try {
-        // Use asset.displaySymbol (e.g., "BTC/USD") for fetching snapshots
         const snapshotSymbols = SUPPORTED_CRYPTO_ASSETS.map(asset => asset.displaySymbol);
         const snapshotsData = await fetchCryptoSnapshots(snapshotSymbols);
 
         if (!('error' in snapshotsData)) {
           const cryptos = SUPPORTED_CRYPTO_ASSETS.map(asset => {
-             // Access snapshotsData using asset.displaySymbol as key
             const snapshot = snapshotsData[asset.displaySymbol];
             return snapshot ? mapAlpacaSnapshotToCryptoCurrency(snapshot, asset) : null;
           }).filter(c => c !== null) as CryptoCurrency[];
@@ -198,9 +223,9 @@ export default function CryptoPilotClientPage() {
           
           const positionsData = await fetchPositions();
           if (!('error' in positionsData)) {
-             const assetMap = new Map(SUPPORTED_CRYPTO_ASSETS.map(asset => [asset.displaySymbol, asset]));
+             const cryptoAssetMap = new Map(SUPPORTED_CRYPTO_ASSETS.map(asset => [asset.displaySymbol, asset]));
              const mappedPortfolio = positionsData
-              .map(pos => mapAlpacaPositionToPortfolioItem(pos, assetMap))
+              .map(pos => mapAlpacaPositionToPortfolioItem(pos, cryptoAssetMap))
               .filter(item => item !== null) as PortfolioItem[];
             setPortfolio(mappedPortfolio);
           }
@@ -224,13 +249,11 @@ export default function CryptoPilotClientPage() {
            }
         }
       } catch (error) {
-        console.warn("Failed to refresh crypto data:", error);
-        // Optionally, inform user via toast for persistent refresh failures
-        // toast({ variant: 'destructive', title: 'Market Data Refresh Failed', description: 'Could not update market prices.'});
+        console.warn("Failed to refresh crypto/stock data:", error);
       }
     }, 30000); 
     return () => clearInterval(interval);
-  }, [isLoading, toast]); // Added toast to dependency array
+  }, [isLoading, toast, mapAlpacaPositionToPortfolioItem]);
 
   const handleSimulatePurchaseFromAI = async (crypto: CryptoCurrency, amountUSD: number) => {
     const qty = amountUSD / crypto.currentPrice; 
@@ -241,6 +264,7 @@ export default function CryptoPilotClientPage() {
     }
 
     try {
+      // For AI trades, we assume it's always crypto and use displaySymbol
       const orderResult = await submitAlpacaOrder(crypto.displaySymbol, qty, 'buy');
       if ('error' in orderResult) {
         toast({ variant: 'destructive', title: 'Trade Failed', description: `${orderResult.error} ${orderResult.details ? JSON.stringify(orderResult.details) : ''}` });
@@ -253,12 +277,13 @@ export default function CryptoPilotClientPage() {
     }
   };
 
-  const handlePlaceManualOrder = async (crypto: CryptoCurrency, amountUSD: number, side: 'buy' | 'sell') => {
-    if (crypto.currentPrice <= 0) {
+  const handlePlaceManualOrder = async (selectedAsset: CryptoCurrency, amountUSD: number, side: 'buy' | 'sell') => {
+    // Note: selectedAsset here is a CryptoCurrency type, manual orders are crypto-only for now
+    if (selectedAsset.currentPrice <= 0) {
       toast({ variant: 'destructive', title: 'Error', description: 'Cannot trade asset with zero price.' });
       return;
     }
-    const qty = amountUSD / crypto.currentPrice;
+    const qty = amountUSD / selectedAsset.currentPrice;
 
     if (side === 'buy' && balance < amountUSD) {
       toast({ variant: 'destructive', title: 'Error', description: 'Insufficient balance.' });
@@ -266,12 +291,13 @@ export default function CryptoPilotClientPage() {
     }
   
     try {
-      const orderResult = await submitAlpacaOrder(crypto.displaySymbol, qty, side); 
+      // Manual orders use displaySymbol from CryptoCurrency type
+      const orderResult = await submitAlpacaOrder(selectedAsset.displaySymbol, qty, side); 
       if ('error' in orderResult) {
         toast({ variant: 'destructive', title: 'Order Failed', description: `${orderResult.error} ${orderResult.details ? JSON.stringify(orderResult.details) : ''}` });
         return;
       }
-      toast({ title: `Order Submitted: ${side.toUpperCase()}`, description: `${side === 'buy' ? 'Buying' : 'Selling'} ${qty.toFixed(6)} ${crypto.symbol} for ~${formatCurrency(amountUSD)}` });
+      toast({ title: `Order Submitted: ${side.toUpperCase()}`, description: `${side === 'buy' ? 'Buying' : 'Selling'} ${qty.toFixed(6)} ${selectedAsset.symbol} for ~${formatCurrency(amountUSD)}` });
       
       setTimeout(loadInitialData, 3000); 
     } catch (e: any) {
@@ -279,7 +305,7 @@ export default function CryptoPilotClientPage() {
     }
   };
   
-  const isPageLoading = isLoading && trendingCryptos.length === 0;
+  const isPageLoading = isLoading && trendingCryptos.length === 0 && portfolio.length === 0;
   
   if (isPageLoading) { 
     return (
@@ -314,13 +340,13 @@ export default function CryptoPilotClientPage() {
               onSimulatePurchase={handleSimulatePurchaseFromAI}
               riskTolerance={riskTolerance}
               setRiskTolerance={setRiskTolerance}
-              isLoading={isPageLoading}
+              isLoading={isPageLoading || trendingCryptos.length === 0} // AI panel depends on trending cryptos
             />
             <CreateOrderCard
-              cryptos={trendingCryptos}
+              cryptos={trendingCryptos} // Manual order only for crypto for now
               balance={balance}
               onPlaceOrder={handlePlaceManualOrder}
-              isLoading={isPageLoading}
+              isLoading={isPageLoading || trendingCryptos.length === 0}
             />
           </div>
         </div>
@@ -328,4 +354,3 @@ export default function CryptoPilotClientPage() {
     </div>
   );
 }
-
