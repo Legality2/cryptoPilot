@@ -1,0 +1,61 @@
+import type { CryptoCurrency } from '@/types/crypto';
+
+export const initialTrendingCryptos: CryptoCurrency[] = [
+  {
+    id: 'bitcoin',
+    symbol: 'BTC',
+    name: 'Bitcoin',
+    alpacaSymbol: 'BTC/USD',
+    currentPrice: 60000,
+    volume24h: 30000000000,
+    change24h: 2.5,
+    logoUrl: 'https://picsum.photos/seed/bitcoin/32/32',
+    sparkline: [60, 62, 61, 63, 60, 65, 64],
+  },
+  {
+    id: 'ethereum',
+    symbol: 'ETH',
+    name: 'Ethereum',
+    alpacaSymbol: 'ETH/USD',
+    currentPrice: 3000,
+    volume24h: 15000000000,
+    change24h: -1.2,
+    logoUrl: 'https://picsum.photos/seed/ethereum/32/32',
+    sparkline: [30, 29, 31, 30, 32, 31, 30.5],
+  },
+  {
+    id: 'solana',
+    symbol: 'SOL',
+    name: 'Solana',
+    alpacaSymbol: 'SOL/USD',
+    currentPrice: 150,
+    volume24h: 2000000000,
+    change24h: 5.8,
+    logoUrl: 'https://picsum.photos/seed/solana/32/32',
+    sparkline: [15, 16, 14, 17, 18, 16, 17.5],
+  },
+  {
+    id: 'dogecoin',
+    symbol: 'DOGE',
+    name: 'Dogecoin',
+    alpacaSymbol: 'DOGE/USD',
+    currentPrice: 0.15,
+    volume24h: 1000000000,
+    change24h: 10.2,
+    logoUrl: 'https://picsum.photos/seed/dogecoin/32/32',
+    sparkline: [0.15, 0.16, 0.14, 0.17, 0.18, 0.16, 0.175],
+  },
+  {
+    id: 'cardano',
+    symbol: 'ADA',
+    name: 'Cardano',
+    alpacaSymbol: 'ADA/USD',
+    currentPrice: 0.45,
+    volume24h: 500000000,
+    change24h: 0.5,
+    logoUrl: 'https://picsum.photos/seed/cardano/32/32',
+    sparkline: [0.45, 0.46, 0.44, 0.47, 0.48, 0.46, 0.455],
+  },
+];
+
+export const INITIAL_BALANCE = 10000;
