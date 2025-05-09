@@ -62,7 +62,13 @@ export function PerformanceGraph({ data }: PerformanceGraphProps) {
                 tickLine={{ stroke: 'hsl(var(--muted-foreground))' }}
               />
               <YAxis 
-                tickFormatter={(value) => formatCurrency(value, '').slice(0, -4) + 'k'} // Simplify ticks e.g., $10k
+                tickFormatter={(value: number) => {
+                  if (Math.abs(value) >= 1000) {
+                    return `$${Math.round(value / 1000)}k`;
+                  }
+                  // formatCurrency will use its default 'USD'
+                  return formatCurrency(value);
+                }}
                 tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} 
                 tickLine={{ stroke: 'hsl(var(--muted-foreground))' }}
                 domain={['dataMin - 100', 'dataMax + 100']}
