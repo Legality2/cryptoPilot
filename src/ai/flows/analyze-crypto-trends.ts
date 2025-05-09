@@ -29,14 +29,17 @@ const AnalyzeCryptoTrendsInputSchema = z.object({
 });
 export type AnalyzeCryptoTrendsInput = z.infer<typeof AnalyzeCryptoTrendsInputSchema>;
 
-const AnalyzeCryptoTrendsOutputSchema = z.array(
-  z.object({
-    symbol: z.string().describe('The ticker symbol of the cryptocurrency (e.g., BTC/USD).'),
-    recommendation: z.string().describe('The recommendation for the cryptocurrency (e.g., buy, sell, hold).'),
-    confidence: z.number().min(0).max(1).describe('The confidence level of the recommendation (0-1).'),
-    reason: z.string().describe('The reason for the recommendation.'),
-  })
-).describe('The analysis and recommendations for selected cryptocurrencies.');
+const AnalyzeCryptoTrendsOutputSchema = z.object({
+  marketInsight: z.string().describe('A general overview and insight into the current crypto market state based on the provided data, considering overall trends, volatility, and potential sentiment indicated by gainers and losers.'),
+  recommendations: z.array(
+    z.object({
+      symbol: z.string().describe('The ticker symbol of the cryptocurrency (e.g., BTC/USD).'),
+      recommendation: z.string().describe('The recommendation for the cryptocurrency (e.g., buy, sell, hold).'),
+      confidence: z.number().min(0).max(1).describe('The confidence level of the recommendation (0-1).'),
+      reason: z.string().describe('The reason for the recommendation.'),
+    })
+  ).describe('The analysis and recommendations for selected cryptocurrencies.')
+});
 export type AnalyzeCryptoTrendsOutput = z.infer<typeof AnalyzeCryptoTrendsOutputSchema>;
 
 export async function analyzeCryptoTrends(input: AnalyzeCryptoTrendsInput): Promise<AnalyzeCryptoTrendsOutput> {
@@ -47,7 +50,10 @@ const prompt = ai.definePrompt({
   name: 'analyzeCryptoTrendsPrompt',
   input: {schema: AnalyzeCryptoTrendsInputSchema},
   output: {schema: AnalyzeCryptoTrendsOutputSchema},
-  prompt: `You are an AI investment advisor specializing in cryptocurrency. Analyze the following cryptocurrency data and provide a recommendation (buy, sell, hold) for selected cryptocurrencies, along with a confidence level (0-1) and a reason, based on the user's riskTolerance.
+  prompt: `You are an AI investment advisor specializing in cryptocurrency.
+First, provide a general 'marketInsight' summarizing the current crypto market conditions based on the data provided (trending cryptos, top gainers, top losers). This insight should touch upon overall trends, volatility, and potential market sentiment.
+
+Then, analyze the following cryptocurrency data and provide a recommendation (buy, sell, hold) for selected cryptocurrencies, along with a confidence level (0-1) and a reason, based on the user's riskTolerance.
 
 Focus your primary analysis and recommendations on the 'Trending Cryptocurrencies' list.
 Use 'Top Gainers' and 'Top Losers' as additional market context. These lists can help identify momentum or potential reversals. Consider them when evaluating the 'Trending Cryptocurrencies' or if a gainer/loser presents a particularly noteworthy opportunity or risk aligned with the user's risk tolerance.
@@ -76,7 +82,7 @@ Top Losers (24h) for market context:
 {{/if}}
 
 Provide recommendations for cryptocurrencies from the 'Trending Cryptocurrencies' list. If a currency from 'Top Gainers' or 'Top Losers' is particularly relevant given the risk tolerance and market conditions, you may also include a recommendation for it.
-Format your response as a JSON array of objects, where each object contains the symbol, recommendation, confidence, and reason for one cryptocurrency.
+Format your response as a JSON object with two keys: 'marketInsight' (a string) and 'recommendations' (an array of objects, where each object contains the symbol, recommendation, confidence, and reason for one cryptocurrency).
 `,
 });
 

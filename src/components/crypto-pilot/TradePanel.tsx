@@ -3,7 +3,7 @@
 
 import type React from 'react';
 import { useState } from 'react';
-import type { AIRecommendation, CryptoCurrency, AnalyzeCryptoTrendsInput } from '@/types/crypto';
+import type { AIRecommendation, CryptoCurrency, AnalyzeCryptoTrendsInput, AnalyzeCryptoTrendsOutput } from '@/types/crypto';
 import { analyzeCryptoTrends } from '@/ai/flows/analyze-crypto-trends';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { BrainCircuit, DollarSign, Zap, AlertTriangle, CheckCircle, Info, Loader2 } from 'lucide-react';
+import { BrainCircuit, DollarSign, Zap, AlertTriangle, CheckCircle, Info, Loader2, Activity } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatCurrency } from '@/lib/utils';
 
@@ -36,7 +36,7 @@ export function TradePanel({
   setRiskTolerance,
   isLoading: isParentLoading,
 }: TradePanelProps) {
-  const [aiRecommendations, setAiRecommendations] = useState<AIRecommendation[]>([]);
+  const [aiAnalysisResult, setAiAnalysisResult] = useState<AnalyzeCryptoTrendsOutput | null>(null);
   const [isLoadingAI, setIsLoadingAI] = useState(false);
   const [isSubmittingTrade, setIsSubmittingTrade] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState<string>('');
@@ -45,7 +45,7 @@ export function TradePanel({
 
   const handleGetAIRecommendations = async () => {
     setIsLoadingAI(true);
-    setAiRecommendations([]);
+    setAiAnalysisResult(null); 
     try {
       const aiInput: AnalyzeCryptoTrendsInput = {
         trendingCryptos: trendingCryptos.map(c => ({
@@ -72,14 +72,14 @@ export function TradePanel({
         }));
       }
       
-      const recommendations = await analyzeCryptoTrends(aiInput);
-      setAiRecommendations(recommendations as AIRecommendation[]);
+      const analysisOutput = await analyzeCryptoTrends(aiInput);
+      setAiAnalysisResult(analysisOutput);
     } catch (error) {
-      console.error('Error fetching AI recommendations:', error);
+      console.error('Error fetching AI analysis:', error);
       toast({
         variant: 'destructive',
         title: 'AI Analysis Failed',
-        description: 'Could not retrieve recommendations from the AI.',
+        description: 'Could not retrieve analysis from the AI.',
       });
     } finally {
       setIsLoadingAI(false);
@@ -145,12 +145,19 @@ export function TradePanel({
 
         <Button onClick={handleGetAIRecommendations} disabled={isLoadingAI || localIsLoading || trendingCryptos.length === 0} size="lg">
           {isLoadingAI && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {isLoadingAI ? 'Analyzing...' : 'Get AI Recommendations'}
+          {isLoadingAI ? 'Analyzing...' : 'Get AI Analysis'}
         </Button>
 
         {isLoadingAI && (
           <div className="space-y-4">
-            {[1, 2, 3].map(i => (
+             <Card>
+              <CardHeader><Skeleton className="h-6 w-1/3" /></CardHeader>
+              <CardContent className="space-y-2">
+                <Skeleton className="h-4 w-full" />
+                <Skeleton className="h-4 w-5/6" />
+              </CardContent>
+            </Card>
+            {[1, 2].map(i => (
               <Card key={i}>
                 <CardHeader><Skeleton className="h-6 w-1/2" /></CardHeader>
                 <CardContent className="space-y-2">
@@ -162,44 +169,73 @@ export function TradePanel({
           </div>
         )}
 
-        {!isLoadingAI && aiRecommendations.length > 0 && (
-          <div className="space-y-4">
-            <h3 className="text-xl font-semibold">AI Insights:</h3>
-            {aiRecommendations.map((rec, index) => {
-              const cryptoDetails = trendingCryptos.find(c => c.displaySymbol === rec.symbol);
-              return (
-                <Card key={index} className="bg-card/50">
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between text-lg">
-                      <div className="flex items-center gap-2">
-                        {getRecommendationIcon(rec.recommendation)}
-                        {cryptoDetails?.name || rec.symbol}
-                        <span className={`text-sm font-normal px-2 py-0.5 rounded-full ${
-                            rec.recommendation.toLowerCase().includes('buy') ? 'bg-primary/20 text-primary' :
-                            rec.recommendation.toLowerCase().includes('sell') ? 'bg-destructive/20 text-destructive' :
-                            'bg-blue-500/20 text-blue-500'
-                          }`}>
-                          {rec.recommendation.toUpperCase()}
-                        </span>
-                      </div>
-                      <span className="text-sm font-normal text-muted-foreground">Conf: {(rec.confidence * 100).toFixed(0)}%</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-muted-foreground">{rec.reason}</p>
+        {!isLoadingAI && aiAnalysisResult && (aiAnalysisResult.marketInsight || (aiAnalysisResult.recommendations && aiAnalysisResult.recommendations.length > 0)) && (
+          <div className="space-y-6">
+            {aiAnalysisResult.marketInsight && (
+              <div>
+                <h3 className="text-xl font-semibold mb-2 flex items-center gap-2">
+                  <Activity className="h-6 w-6 text-primary" /> {/* Using Activity for market pulse */}
+                  Overall Market Insight
+                </h3>
+                <Card className="bg-card/50">
+                  <CardContent className="pt-4 text-sm text-muted-foreground">
+                    {aiAnalysisResult.marketInsight}
                   </CardContent>
-                  {rec.recommendation.toLowerCase().includes('buy') && cryptoDetails && (
-                    <CardFooter>
-                      <Button variant="outline" size="sm" onClick={() => setSelectedCryptoForPurchase(cryptoDetails)} disabled={isSubmittingTrade || localIsLoading}>
-                        Simulate Purchase for {cryptoDetails.symbol}
-                      </Button>
-                    </CardFooter>
-                  )}
                 </Card>
-              );
-            })}
+              </div>
+            )}
+
+            {aiAnalysisResult.recommendations && aiAnalysisResult.recommendations.length > 0 && (
+              <div>
+                <h3 className="text-xl font-semibold mb-2">Individual Asset Insights:</h3>
+                <div className="space-y-4">
+                  {aiAnalysisResult.recommendations.map((rec, index) => {
+                    const cryptoDetails = trendingCryptos.find(c => c.displaySymbol === rec.symbol) || 
+                                          topGainers.find(c => c.displaySymbol === rec.symbol) ||
+                                          topLosers.find(c => c.displaySymbol === rec.symbol);
+                    return (
+                      <Card key={index} className="bg-card/50">
+                        <CardHeader>
+                          <CardTitle className="flex items-center justify-between text-lg">
+                            <div className="flex items-center gap-2">
+                              {getRecommendationIcon(rec.recommendation)}
+                              {cryptoDetails?.name || rec.symbol}
+                              <span className={`text-sm font-normal px-2 py-0.5 rounded-full ${
+                                  rec.recommendation.toLowerCase().includes('buy') ? 'bg-primary/20 text-primary' :
+                                  rec.recommendation.toLowerCase().includes('sell') ? 'bg-destructive/20 text-destructive' :
+                                  'bg-blue-500/20 text-blue-500'
+                                }`}>
+                                {rec.recommendation.toUpperCase()}
+                              </span>
+                            </div>
+                            <span className="text-sm font-normal text-muted-foreground">Conf: {(rec.confidence * 100).toFixed(0)}%</span>
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p className="text-sm text-muted-foreground">{rec.reason}</p>
+                        </CardContent>
+                        {rec.recommendation.toLowerCase().includes('buy') && cryptoDetails && (
+                          <CardFooter>
+                            <Button variant="outline" size="sm" onClick={() => setSelectedCryptoForPurchase(cryptoDetails)} disabled={isSubmittingTrade || localIsLoading}>
+                              Simulate Purchase for {cryptoDetails.symbol}
+                            </Button>
+                          </CardFooter>
+                        )}
+                      </Card>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+             {(!aiAnalysisResult.recommendations || aiAnalysisResult.recommendations.length === 0) && aiAnalysisResult.marketInsight && (
+                 <p className="text-muted-foreground text-center mt-4">No specific asset recommendations were generated at this time. General market insight is available above.</p>
+             )}
           </div>
         )}
+         {!isLoadingAI && !aiAnalysisResult && !localIsLoading && (
+          <p className="text-muted-foreground text-center">Click "Get AI Analysis" to see insights.</p>
+        )}
+
 
         {selectedCryptoForPurchase && (
           <Card className="mt-6 border-primary border-2">
@@ -239,3 +275,4 @@ export function TradePanel({
     </Card>
   );
 }
+
